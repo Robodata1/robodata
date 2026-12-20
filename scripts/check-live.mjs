@@ -34,9 +34,15 @@ await check("task list", async () => { const r = await ask("/tasks?status=all");
 await check("review queue is public", async () => { const r = await ask("/review"); must(r.status === 200 && Array.isArray(r.json.submissions) && (!open || r.json.reviewer === health.reviewer), "status " + r.status); });
 let task;
 if (open) await check("create a task: built and simulated on mainnet", async () => {
-  const r = await post("/tasks", { poster: POSTER, title: "Outside check", brief: "A task created by the outside check. It is never funded and is forgotten by itself.", stock: "NVDAx", rewardSol: 0.02, places: 1 });
+  const r = await post("/tasks", { poster: POSTER, title: "Outside check", brief: "A task created by the outside check. It is never funded and is forgotten by itself.", rewardSol: 0.02, places: 1 });
   must(r.status === 201 && r.json.transaction && r.json.simulation.ok, "status " + r.status + " " + r.text.slice(0, 160)); task = r.json.task;
   return task.id + " · " + r.json.simulation.units + " units";
+});
+if (open) await check("the contributor chooses the stock of the payout", async () => {
+  must(task && task.payout && task.payout.chosenBy === "contributor" && task.payout.stocks.length === STOCKS.length, "the task does not list the stocks");
+  const c = await post(`/tasks/${task.id}/submissions`, { contributor: "FWznbcNXWQuHTawe9RxvQ2LdCENssh12dsznf4RiouN5", sha256: "ab".repeat(32), bytes: 500000, name: "work.zip", stock: "DOGE" });
+  must(c.status >= 400, "accepted an unlisted stock");
+  return task.payout.stocks.join(" ");
 });
 if (open) await check("task account follows the published rule", async () => { const mine = escrowOf(health.reviewer, task.id); must(task && String(mine.toBase58 ? mine.toBase58() : mine) === task.escrow, "address differs"); return task.escrow; });
 if (open) await check("an unfunded task stays closed to submissions", async () => { const r = await post(`/tasks/${task.id}/sync`, {}); must(r.json.task.status === "draft", r.json.task.status); const c = await post(`/tasks/${task.id}/submissions`, { contributor: "FWznbcNXWQuHTawe9RxvQ2LdCENssh12dsznf4RiouN5", sha256: "ab".repeat(32), bytes: 500000, name: "work.zip" }); must(c.status >= 400 && c.json.error, "accepted a submission"); return c.json.error; });

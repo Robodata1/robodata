@@ -100,11 +100,13 @@ test("an agent posts a task, another hands in code, and the reviewer finds it wa
   assert.equal(refused.prepared, false);
   assert.equal((await w.tool("get_task", { task: made.task.id })).structuredContent.submissions.length, 0);
 
-  const prepared = (await w.tool("prepare_submission", { task: made.task.id, wallet: maker, name: "gripper.py", content: CODE })).structuredContent;
+  const prepared = (await w.tool("prepare_submission", { task: made.task.id, wallet: maker, stock: "METAx", name: "gripper.py", content: CODE })).structuredContent;
   assert.equal(prepared.prepared, true);
   assert.equal(prepared.simulation.ok, true);
   assert.equal(prepared.submission.status, "draft");
-  assert.ok(prepared.pay.memo.endsWith(createHash("sha256").update(CODE).digest("hex")));
+  // the agent's own choice of stock is written with the hash
+  assert.equal(prepared.submission.stock, "METAx");
+  assert.ok(prepared.pay.memo.endsWith(createHash("sha256").update(CODE).digest("hex") + ":METAx"));
 
   // uploading before the stake is refused, and so is other work than the one staked on
   const early = (await w.tool("upload_work", { submission: prepared.submission.id, wallet: maker, time: prepared.signIn.time, signature: signText(w.maker, prepared.signIn.text), name: "gripper.py", content: CODE }));

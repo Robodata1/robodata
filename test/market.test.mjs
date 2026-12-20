@@ -43,8 +43,8 @@ function world() {
     return synced.body.task;
   };
   const submissionFile = (size = RULES.partBytes + 70_000) => { const bytes = randomBytes(size); return { bytes, sha256: createHash("sha256").update(bytes).digest("hex") }; };
-  const stakeSubmission = async (task, who, file) => {
-    const made = await call("POST", `/v1/tasks/${task.id}/submissions`, { json: { contributor: who.publicKey.toBase58(), sha256: file.sha256, bytes: file.bytes.length, name: "demo.zip" } });
+  const stakeSubmission = async (task, who, file, extra = {}) => {
+    const made = await call("POST", `/v1/tasks/${task.id}/submissions`, { json: { contributor: who.publicKey.toBase58(), sha256: file.sha256, bytes: file.bytes.length, name: "demo.zip", ...extra } });
     assert.equal(made.status, 201, JSON.stringify(made.body));
     const signature = await send(made.body.transaction);
     const synced = await call("POST", `/v1/submissions/${made.body.submission.id}/sync`, { json: { signature } });
@@ -349,4 +349,32 @@ test("the automatic checks are stored with a sealed file", async () => {
   const broken = await put(Keypair.generate(), "tasks.json", '{"a": 1,,}');
   assert.equal(broken.status, "pending", "a failed check does not block the upload: the reviewer still decides");
   assert.equal(broken.checks.passed, false);
+});
+
+test("the contributor chooses the stock of the payout, and the choice is written with the stake", async () => {
+  const w = world(), file = w.submissionFile();
+  // A task can be posted without naming a stock at all.
+  const task = await w.openTask({ stock: undefined });
+  assert.deepEqual(task.payout, { chosenBy: "contributor", stocks: ["NVDAx", "TSLAx", "AAPLx", "MSFTx", "METAx"] });
+  const refused = await w.call("POST", `/v1/tasks/${task.id}/submissions`, { json: { contributor: w.maker.publicKey.toBase58(), sha256: file.sha256, bytes: file.bytes.length, name: "demo.zip", stock: "DOGE" } });
+  assert.equal(refused.status, 400);
+  assert.equal(refused.body.error, "bad-stock");
+  const made = await w.call("POST", `/v1/tasks/${task.id}/submissions`, { json: { contributor: w.maker.publicKey.toBase58(), sha256: file.sha256, bytes: file.bytes.length, name: "demo.zip", stock: "TSLAx" } });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  assert.equal(made.body.submission.stock, "TSLAx");
+  assert.equal(made.body.pay.memo, `robodata:submission:${made.body.submission.id}:${file.sha256}:TSLAx`);
+  const signature = await w.send(made.body.transaction);
+  const staked = (await w.call("POST", `/v1/submissions/${made.body.submission.id}/sync`, { json: { signature } })).body.submission;
+  assert.equal(staked.status, "staked");
+  await w.upload(staked, w.maker, file);
+  assert.equal((await w.call("GET", "/v1/review")).body.submissions[0].stock, "TSLAx");
+  const { built, after } = await w.decide(staked, "pay");
+  assert.equal(built.quote.symbol, "TSLAx");
+  assert.equal(after.submission.decided.symbol, "TSLAx");
+  assert.ok(after.submission.decided.amount > 0);
+  assert.deepEqual((await w.call("GET", "/v1/health")).body.totals.paidByStock, { TSLAx: 1 });
+  // A contributor who names no stock is paid in the task's own.
+  const second = Keypair.generate(), other = w.submissionFile();
+  const plain = await w.stakeSubmission(task, second, other);
+  assert.equal(plain.stock, "NVDAx");
 });

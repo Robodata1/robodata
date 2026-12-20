@@ -22,7 +22,7 @@ matching memo.
 | Memo                          | Signed by       | What the transaction does                                        |
 |-------------------------------|-----------------|------------------------------------------------------------------|
 | `robodata:task:<task>`           | the poster      | locks reward × submissions in the task account                         |
-| `robodata:submission:<submission>:<sha256>`  | the contributor | stakes on the submission and writes the file's hash                    |
+| `robodata:submission:<submission>:<sha256>:<stock>` | the contributor | stakes on the submission, writes the file's hash and the stock chosen for the payout |
 | `robodata:paid:<submission>`           | the reviewer    | reward out, Raydium swap, stock to the contributor, stake back   |
 | `robodata:rejected:<submission>`       | the reviewer    | stake to the poster                                              |
 | `robodata:returned:<submission>`       | the reviewer    | stake back, submission not judged                                      |
@@ -63,7 +63,8 @@ layout keeps clear of the notch and the home bar, and the site can be added to t
 
 ## Stocks
 
-Rewards are paid in xStocks (Token-2022): NVDAx, TSLAx, AAPLx, MSFTx, METAx. Their issuer can
+Rewards are paid in xStocks (Token-2022): NVDAx, TSLAx, AAPLx, MSFTx, METAx. The contributor
+chooses which one when staking on a submission, and the choice is written in the stake's memo. Their issuer can
 freeze an account, pause transfers and move balances; `GET /v1/stocks/<symbol>` reads those powers
 from the token's own account.
 

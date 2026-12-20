@@ -138,13 +138,15 @@ const badge = (s) => `<span class="state ${esc(s)}">${esc(stateWord[s] || s)}</s
 function card(t) {
   const share = Math.round((t.places.paid / t.places.total) * 100);
   return `<a class="card" href="#/task/${esc(t.id)}">
-    <div class="top"><h3>${esc(t.title)}</h3><span class="tag">${esc(t.stock.symbol)}</span></div>
+    <div class="top"><h3>${esc(t.title)}</h3><span class="tag">your stock</span></div>
     <p class="brief">${esc(t.brief)}</p>
-    <div class="pay">${sol(t.reward.sol)}<small>${t.buys ? "≈ " + num(t.buys.amount, 5) + " " + esc(t.buys.symbol) + " per submission" : "per approved submission"}</small></div>
+    <div class="pay">${sol(t.reward.sol)}<small>per submission, paid in the stock you choose</small></div>
     <div class="meter" aria-hidden="true"><i style="width:${share}%"></i></div>
     <div class="meta"><span>${t.places.paid} of ${t.places.total} paid${t.status !== "open" ? " · " + esc(stateWord[t.status]) : ""}</span><span>one file · stake ${sol(t.stake.sol)}</span></div>
   </a>`;
 }
+// The stocks a contributor can choose on a task.
+const STOCKS_OF = (t) => (t.payout && t.payout.stocks && t.payout.stocks.length ? t.payout.stocks : [t.stock.symbol]);
 const emptyTasks = `<div class="empty">No open task at this minute. <a href="#/post">Post the first one</a> and it shows here as soon as its reward is locked.</div>`;
 
 // ---------------------------------------------------------------- home
@@ -320,15 +322,19 @@ async function taskView(page, id) {
   catch (e) { page.innerHTML = `<div class="page"><a class="crumb" href="#/tasks">← Tasks</a><div class="empty">${esc(e.message)}</div></div>`; return; }
   const t = data.task, submissions = data.submissions, mine = W.address ? submissions.filter((c) => c.contributor === W.address) : [];
   const live = mine.find((c) => ["staked", "pending", "paid"].includes(c.status)), isPoster = W.address === t.poster;
+  // The stock of the payout is the contributor's choice. The last one picked on this device is offered first.
+  let chosen = localStorage.getItem("robodata.stock");
+  if (!STOCKS_OF(t).includes(chosen)) chosen = t.stock.symbol;
   const send = () => {
     if (t.status === "draft") return `<p class="p">This task is not funded yet. It opens when its account holds ${sol(t.reward.sol * t.places.total)}.</p>${isPoster ? `<button class="btn fill" data-act="fund" type="button" style="margin-top:14px">Lock ${sol(t.reward.sol * t.places.total)}</button>` : ""}`;
     if (live && live.status === "paid") return `<div class="big">${live.decided.amount ? num(live.decided.amount, 6) + " " + esc(live.decided.symbol) : "Paid"}</div><p class="note">Your submission was approved. Payout ${txLink(live.decided.signature)}. Your stake came back in the same transaction.</p>`;
-    if (live && live.status === "pending") return `<p class="p">Your submission is with the reviewer. Your stake of ${sol(live.stake.sol)} waits in ${acctLink(live.stake.account)}.</p>`;
+    if (live && live.status === "pending") return `<p class="p">Your submission is with the reviewer. Your stake of ${sol(live.stake.sol)} waits in ${acctLink(live.stake.account)}.${live.stock ? " If it is approved you are paid in " + esc(live.stock) + "." : ""}</p>`;
     if (live && live.status === "staked") return `<p class="p">Your stake is on chain, ${txLink(live.staked.signature)}. Now send the same work you staked on, exactly as it was.</p>${chooser("resume")}<div class="prog"><i></i></div>`;
     if (t.status !== "open") return `<p class="p">This task does not take submissions any more.</p>`;
     if (isPoster) return `<p class="p">This is your task. The wallet that posted a task cannot send submissions to it.</p>`;
     if (t.places.left <= 0) return `<p class="p">Every paid place is taken.</p>`;
     return `<p class="p">Build it with Claude or any tool you like, then hand it in: a file, code you paste here, or a link to your GitHub repository. One submission per wallet on a task.</p>${chooser("pick")}
+      <fieldset class="stockpick" id="stockpick"><legend>Get paid in</legend>${STOCKS_OF(t).map((s) => `<label><input type="radio" name="stock" value="${esc(s)}"${s === chosen ? " checked" : ""}><span><b>${esc(s)}</b><em data-buys="${esc(s)}">&nbsp;</em></span></label>`).join("")}</fieldset>
       <div id="picked" hidden></div><div class="prog"><i></i></div>
       <p class="note">You stake ${sol(t.stake.sol)}. Approved or handed back, it returns to you. Rejected, it goes to the poster.</p>`;
   };
@@ -337,8 +343,8 @@ async function taskView(page, id) {
     <div class="cols"><div>
       <div class="panel"><p class="p" style="white-space:pre-wrap;color:var(--ink)">${esc(t.brief)}</p></div>
       <div class="panel"><dl class="kv">
-        <dt>Reward per submission</dt><dd>${sol(t.reward.sol)}${data.buys ? ` · ≈ ${num(data.buys.amount, 6)} ${esc(data.buys.symbol)} on Raydium now` : ""}</dd>
-        <dt>Paid in</dt><dd>${esc(t.stock.name)} · ${acctLink(t.stock.mint, esc(t.stock.symbol))}</dd>
+        <dt>Reward per submission</dt><dd>${sol(t.reward.sol)}</dd>
+        <dt>Paid in</dt><dd>the stock each contributor chooses: ${STOCKS_OF(t).map(esc).join(" · ")}</dd>
         <dt>Hand in</dt><dd>a file, pasted code or a link</dd>
         <dt>Places</dt><dd>${t.places.paid} paid · ${t.places.waiting} in review · ${t.places.left} left of ${t.places.total}</dd>
         <dt>Stake per submission</dt><dd>${sol(t.stake.sol)}</dd>
@@ -346,7 +352,7 @@ async function taskView(page, id) {
         <dt>Posted by</dt><dd>${acctLink(t.poster)}${t.funded && t.funded.signature ? " · funded in " + txLink(t.funded.signature) : ""}</dd>
         <dt>Reviewer</dt><dd>${acctLink(t.reviewer)}</dd>
         ${t.closed ? `<dt>Closed</dt><dd>${t.closed.reason === "filled" ? "every place was paid" : "the rest went back to the poster" + (t.closed.signature ? " in " + txLink(t.closed.signature) : "")}</dd>` : ""}</dl></div>
-      <div class="panel"><h3>Submissions</h3>${submissions.length ? `<div class="list">${submissions.map((c) => `<div class="item"><div><div class="l1">${acctLink(c.contributor)} ${badge(c.status)}</div><div class="l2 mono">${esc(c.sha256.slice(0, 20))}… · ${what(c)}${checksTag(c.checks)}${c.decided && c.decided.amount ? " · " + num(c.decided.amount, 6) + " " + esc(c.decided.symbol) : ""}${c.decided && c.decided.note ? " · “" + esc(c.decided.note) + "”" : ""}</div></div><div class="acts">${c.decided ? txLink(c.decided.signature, "decision") : c.staked ? txLink(c.staked.signature, "stake") : ""}</div></div>`).join("")}</div>` : `<p class="note">No submission yet.</p>`}
+      <div class="panel"><h3>Submissions</h3>${submissions.length ? `<div class="list">${submissions.map((c) => `<div class="item"><div><div class="l1">${acctLink(c.contributor)} ${badge(c.status)}</div><div class="l2 mono">${esc(c.sha256.slice(0, 20))}… · ${what(c)}${checksTag(c.checks)}${c.decided && c.decided.amount ? " · " + num(c.decided.amount, 6) + " " + esc(c.decided.symbol) : c.stock && !c.decided ? " · wants " + esc(c.stock) : ""}${c.decided && c.decided.note ? " · “" + esc(c.decided.note) + "”" : ""}</div></div><div class="acts">${c.decided ? txLink(c.decided.signature, "decision") : c.staked ? txLink(c.staked.signature, "stake") : ""}</div></div>`).join("")}</div>` : `<p class="note">No submission yet.</p>`}
         ${t.places.paid ? `<p class="note">Approved submissions: <a href="${API}/tasks/${esc(t.id)}/export.json" target="_blank" rel="noopener">export.json</a> · <a href="${API}/tasks/${esc(t.id)}/export.csv">export.csv</a></p>` : ""}</div>
     </div><div>
       <div class="panel" id="send"><h3>${t.status === "draft" ? "Fund this task" : "Send your work"}</h3>${send()}</div>
@@ -356,6 +362,12 @@ async function taskView(page, id) {
 
   const panel = $("#send", page), bar = $(".prog i", panel);
   let picked = null;
+  // What the reward buys of each stock at this minute, from one reading of the Raydium prices.
+  if ($("#stockpick", panel)) {
+    $("#stockpick", panel).onchange = (e) => { if (e.target.name === "stock") { chosen = e.target.value; localStorage.setItem("robodata.stock", chosen); const b = $('[data-act="stake"]', panel); if (b) b.textContent = stakeLabel(); } };
+    api("GET", "/prices").then((p) => { for (const s of p.stocks) { const el = $(`[data-buys="${s.symbol}"]`, panel); if (el) el.textContent = "≈ " + num(s.perSol * t.reward.sol, 6); } }).catch(() => {});
+  }
+  const stakeLabel = () => `Stake ${sol(t.stake.sol)} and send · paid in ${chosen}`;
   const state = (text) => { const el = $("#sendstate", panel); if (el) el.textContent = text; };
   // One path for the three ways: the work is hashed and checked here, before anything is staked.
   const take = async (file, mode, link) => {
@@ -373,7 +385,7 @@ async function taskView(page, id) {
     picked = { file, facts };
     const box = $("#picked", panel); box.hidden = false;
     box.innerHTML = `<dl class="kv" style="margin-top:16px"><dt>${link ? "Link" : "File"}</dt><dd>${link ? esc(link) : esc(file.name) + " · " + size(file.size)}</dd><dt>SHA-256</dt><dd class="mono">${facts.sha256}</dd></dl>${reportHtml(report)}
-      ${report.passed ? `<button class="btn fill" data-act="stake" type="button" style="margin-top:16px;width:100%">Stake ${sol(t.stake.sol)} and send</button>` : `<p class="note">Fix what is marked above, then hand it in again. Nothing was staked.</p>`}`;
+      ${report.passed ? `<button class="btn fill" data-act="stake" type="button" style="margin-top:16px;width:100%">${esc(stakeLabel())}</button>` : `<p class="note">Fix what is marked above, then hand it in again. Nothing was staked.</p>`}`;
   };
   panel.onchange = async (e) => {
     const input = e.target.closest("input[type=file]"); if (!input || !input.files[0]) return;
@@ -400,7 +412,7 @@ async function taskView(page, id) {
     });
     if (b.dataset.act === "stake") busy(b, "Preparing", async (step) => {
       needWallet();
-      const made = await api("POST", `/tasks/${id}/submissions`, { json: { contributor: W.address, ...picked.facts } });
+      const made = await api("POST", `/tasks/${id}/submissions`, { json: { contributor: W.address, stock: chosen, ...picked.facts } });
       if (!made.simulation.ok) throw new Failure({ message: "Solana would refuse the stake: this wallet needs " + sol(t.stake.sol) + " plus the network fee." });
       step("Sign in your wallet");
       const signature = await signAndSend(made.transaction);
@@ -428,7 +440,6 @@ async function postView(page) {
     <div class="cols"><form class="panel f" id="post" novalidate>
       <label>Task<input name="title" maxlength="80" required placeholder="Build a kitchen scene for a robot arm simulator" autocomplete="off"></label>
       <label>Instructions for contributors<textarea name="brief" maxlength="1200" required placeholder="What to build, which file to hand in, what makes a submission unusable."></textarea><small>20 to 1,200 characters. This is what the reviewer checks submissions against.</small></label>
-      <div><label>Paid in<select name="stock">${stocks.map((s) => `<option value="${esc(s.symbol)}">${esc(s.symbol)} · ${esc(s.name)}</option>`).join("")}</select></label></div>
       <div class="two"><label>Reward per submission, SOL<input name="rewardSol" type="number" inputmode="decimal" min="0.01" max="50" step="0.01" value="0.05" required></label>
         <label>Number of submissions<input name="places" type="number" inputmode="numeric" min="1" max="200" value="10" required></label></div>
       <p class="err" id="post-err" role="alert" hidden></p>
@@ -447,7 +458,7 @@ async function postView(page) {
     timer = setTimeout(async () => {
       const buys = $("#buys", page); if (!buys) return;   // the view was left before the quote was asked
       if (!(reward >= 0.01 && reward <= 50)) { buys.innerHTML = "&nbsp;"; return; }
-      try { const q = await api("GET", `/quote?stock=${val("stock")}&sol=${reward}`); buys.textContent = `One approved submission buys ≈ ${num(q.out, 6)} ${q.stock} on Raydium at this minute.`; } catch { buys.innerHTML = "&nbsp;"; }
+      buys.textContent = "Each contributor picks the stock they are paid in" + (stocks.length ? ": " + stocks.map((s) => s.symbol).join(", ") + "." : ".");
     }, 450);
   };
   form.oninput = recompute; recompute();
@@ -457,7 +468,7 @@ async function postView(page) {
     busy($("button[type=submit]", form), "Preparing", async (step) => {
       try {
         needWallet();
-        const made = await api("POST", "/tasks", { json: { poster: W.address, title: val("title"), brief: val("brief"), stock: val("stock"), rewardSol: Number(val("rewardSol")), places: Number(val("places")) } });
+        const made = await api("POST", "/tasks", { json: { poster: W.address, title: val("title"), brief: val("brief"), rewardSol: Number(val("rewardSol")), places: Number(val("places")) } });
         if (!made.simulation.ok) throw new Failure({ message: "Solana would refuse it: this wallet needs " + sol(made.pay.sol) + " plus the network fee." });
         step("Sign in your wallet"); const signature = await signAndSend(made.transaction);
         step("Waiting for Solana"); await until(`/tasks/${made.task.id}/sync`, signature, (o) => o.task.status !== "draft");
@@ -466,7 +477,7 @@ async function postView(page) {
     });
   };
   if (W.address) api("GET", "/wallets/" + W.address).then((p) => {
-    $("#mine", page).innerHTML = `<h3>Your tasks</h3>` + (p.tasks.length ? `<div class="list">${p.tasks.map((t) => `<a class="item" href="#/task/${esc(t.id)}"><div><div class="l1">${esc(t.title)}</div><div class="l2">${t.places.paid} of ${t.places.total} paid · ${sol(t.reward.sol)} in ${esc(t.stock.symbol)}</div></div><div class="acts">${badge(t.status)}</div></a>`).join("")}</div>` : `<p class="note">No task posted from this wallet yet.</p>`);
+    $("#mine", page).innerHTML = `<h3>Your tasks</h3>` + (p.tasks.length ? `<div class="list">${p.tasks.map((t) => `<a class="item" href="#/task/${esc(t.id)}"><div><div class="l1">${esc(t.title)}</div><div class="l2">${t.places.paid} of ${t.places.total} paid · ${sol(t.reward.sol)} per submission</div></div><div class="acts">${badge(t.status)}</div></a>`).join("")}</div>` : `<p class="note">No task posted from this wallet yet.</p>`);
   }).catch(() => {});
 }
 
@@ -544,11 +555,11 @@ async function docsView(page) {
   const base = location.origin + location.pathname.replace(/[^/]*$/, "") + API;
   const R = [
     ["GET", "/health", "What runs, the reviewer address, the rules, the totals."],
-    ["GET", "/tasks?status=open|closing|closed|all", "Tasks, with what each reward buys on Raydium now."],
+    ["GET", "/tasks?status=open|closing|closed|all", "Tasks, with the reward locked for each and the stocks a contributor can choose."],
     ["GET", "/tasks/{task}", "One task and its submissions."],
     ["POST", "/tasks", "Create a task. Returns the unsigned transaction that locks the reward."],
     ["POST", "/tasks/{task}/sync", "Read Solana again for this task."],
-    ["POST", "/tasks/{task}/submissions", "Declare a submission: a file (sha256, bytes, name) or a link (sha256, link). Returns the unsigned stake transaction."],
+    ["POST", "/tasks/{task}/submissions", "Declare a submission: a file (sha256, bytes, name) or a link (sha256, link), and the stock to be paid in (stock). Returns the unsigned stake transaction."],
     ["PUT", "/submissions/{submission}/parts/{n}", "Upload one 3 MB piece of the submission. Signed in as the staking wallet."],
     ["POST", "/submissions/{submission}/seal", "Check the upload against the staked hash, run the automatic checks and queue it for review."],
     ["POST", "/submissions/{submission}/sync", "Read Solana again for this submission."],
@@ -582,7 +593,7 @@ async function docsView(page) {
     const h = health || (health = await api("GET", "/health")), p = h.rules.memoPrefix;
     $("#memos", page).innerHTML = [
       [`${p}task:{task}`, "the poster", "locks reward × submissions in the task account"],
-      [`${p}submission:{submission}:{sha256}`, "the contributor", "puts the stake in the submission account and writes the file’s hash"],
+      [`${p}submission:{submission}:{sha256}:{stock}`, "the contributor", "puts the stake in the submission account and writes the file’s hash and the stock chosen for the payout"],
       [`${p}paid:{submission}`, "the reviewer", "reward out of the task account, Raydium swap, stock to the contributor, stake back"],
       [`${p}rejected:{submission}`, "the reviewer", "stake to the poster"],
       [`${p}returned:{submission}`, "the reviewer", "stake back to the contributor, submission not judged"],
