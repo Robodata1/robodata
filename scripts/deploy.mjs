@@ -62,10 +62,13 @@ for (const f of ["style.css", "app.js", "hero.js"]) made["index.html"] = made["i
 for (const [f, text] of Object.entries(made)) add("public/" + f, text);
 add("public/inspect.mjs", checks);
 add("public/version.txt", build);
+// the agent kit: one file an agent runs, and the skill that tells an agent how to use it
+add("public/agent/robodata-agent.mjs", read("agent/robodata-agent.mjs").replaceAll("https://www.robodata-o.com", site));
+add("public/agent/SKILL.md", read("agent/SKILL.md").replaceAll("https://www.robodata-o.com", site));
 add("public/links.json", JSON.stringify(links, null, 2) + "\n");
 for (const f of fs.readdirSync(path.join(root, "site", "assets"))) add("public/assets/" + f, fs.readFileSync(path.join(root, "site", "assets", f)));
 
-const sources = ["README.md", "package.json", "api/index.mjs", ...LIB.map((f) => "lib/" + f), "lib/devchain.mjs", "lib/serve.mjs", "scripts/check-mainnet.mjs", "scripts/check-live.mjs", "scripts/deploy.mjs", "test/fakes.mjs", "test/market.test.mjs", "test/mcp.test.mjs", "site/index.html", "site/style.css", "site/app.js", "site/hero.js"];
+const sources = ["README.md", "package.json", "api/index.mjs", ...LIB.map((f) => "lib/" + f), "lib/devchain.mjs", "lib/serve.mjs", "scripts/check-mainnet.mjs", "scripts/check-live.mjs", "scripts/deploy.mjs", "agent/robodata-agent.mjs", "agent/SKILL.md", "test/agent.test.mjs", "test/fakes.mjs", "test/market.test.mjs", "test/mcp.test.mjs", "site/index.html", "site/style.css", "site/app.js", "site/hero.js"];
 const rows = [];
 for (const f of sources) { const text = read(f); add("public/source/" + f + ".txt", text); rows.push(`<li><a href="${f}.txt">${f}</a><span>${text.split("\n").length.toLocaleString("en-US")} lines</span></li>`); }
 add("public/source/index.html", `<!doctype html>
@@ -100,6 +103,7 @@ add("vercel.json", JSON.stringify({
   headers: [
     { source: "/assets/(.*)", headers: [{ key: "cache-control", value: "public, max-age=3600" }] },
     { source: "/source/(.*)\\.txt", headers: [{ key: "content-type", value: "text/plain; charset=utf-8" }] },
+    { source: "/agent/(.*)", headers: [{ key: "content-type", value: "text/plain; charset=utf-8" }, { key: "cache-control", value: "no-cache" }, { key: "access-control-allow-origin", value: "*" }] },
   ],
 }, null, 2) + "\n");
 

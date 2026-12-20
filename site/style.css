@@ -96,7 +96,7 @@ a.card:hover{border-color:#3B4E86;transform:translateY(-2px)}
 .cmd{display:flex;align-items:center;gap:10px;margin-top:22px;padding:8px 8px 8px 18px;border:1px solid var(--line2);border-radius:16px;background:var(--card)}
 .cmd code{flex:1;min-width:0;font:300 13.5px/1.5 var(--mono);color:var(--ink);overflow-wrap:anywhere}
 .cmd .btn{min-height:40px;padding:0 18px;flex:none}
-.ca{white-space:nowrap}#mcp{scroll-margin-top:24px}#mcp .ways{margin-top:14px}#mcp .chip{font-family:var(--mono);font-size:13px}
+.ca{white-space:nowrap}#mcp,#agents{scroll-margin-top:24px}#agents .note a{color:var(--ink);text-underline-offset:3px}#agents .code{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--mut)}#agents .code b{font-weight:300;color:var(--ink)}#mcp .ways{margin-top:14px}#mcp .chip{font-family:var(--mono);font-size:13px}
 #mcp-out{min-height:300px;white-space:pre-wrap;overflow-wrap:anywhere}
 .code{margin:0;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;font:300 13px/1.65 var(--mono);color:#C9C6BE;overflow:auto;max-height:420px;white-space:pre}
 
@@ -172,7 +172,7 @@ form.f{display:grid;gap:16px}
 .toast.bad{border-color:#5A2A24}.toast a{color:var(--sky)}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}}
 
-@media (min-width:1021px) and (max-width:1190px){.ca span,.ca svg{display:none}}
+@media (min-width:1021px) and (max-width:1190px){.ca span,.ca svg{display:none}.links{gap:18px}.bar{gap:14px}}
 @media (max-width:1020px){
   .links{display:none}.links + .right{margin-left:auto}
   .steps{grid-template-columns:1fr 1fr}.steps li:nth-child(3){padding-left:0;border-left:0}.steps li:nth-child(n+3){border-top:1px solid var(--line)}

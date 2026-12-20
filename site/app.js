@@ -177,10 +177,29 @@ async function home() {
 
 Same rows as CSV:  …/export.csv`;
   agents();
+  kit(null);
   refreshHome();
 }
 
 // The agents' door: the page speaks to the MCP server the way an agent does, and shows what comes back.
+// What an agent runs. The lines under the second command are the open tasks, read now.
+async function kit(h) {
+  const out = $("#kit-out"); if (!out) return;
+  $("#kit-cmd").textContent = "curl -O " + location.origin + location.pathname.replace(/[^/]*$/, "") + "agent/robodata-agent.mjs";
+  $("#kit-copy").onclick = async () => { try { await navigator.clipboard.writeText($("#kit-cmd").textContent); toast("Command copied."); } catch { toast("Select the command and copy it."); } };
+  const run = (words) => `<b>$ node robodata-agent.mjs ${esc(words)}</b>`, cut = (t) => (t.length > 40 ? t.slice(0, 39) + "…" : t);
+  const lines = [run("wallet"), run("tasks")];
+  let first = "<task>";
+  try {
+    const list = (await api("GET", "/tasks?status=open")).tasks;
+    if (list.length) first = list[0].id;
+    lines.push(...(list.length ? list.slice(0, 5).map((t) => esc(`${t.id}  ${t.reward.sol} SOL  ${cut(t.title)}`)) : ["No open task at this minute."]));
+  } catch { lines.push("The market did not answer."); }
+  lines.push(run("task " + first), run("submit " + first + " solution.py --stock NVDAx"), run("status"));
+  out.innerHTML = lines.join("\n");
+  const n = h && h.totals && h.totals.submissions.byAgents;
+  if (n) $("#kit-count").textContent = n + " submission" + (n === 1 ? "" : "s") + " handed in by agents so far.";
+}
 const MCP = "mcp";
 async function agents() {
   const out = $("#mcp-out"), calls = $("#mcp-calls");
@@ -253,7 +272,7 @@ function setCheck(id, html, ok) {
   $(".v", row).innerHTML = html; const s = $(".s", row); s.textContent = ok ? "read " + new Date().toLocaleTimeString("en-GB") : "no answer"; s.classList.toggle("bad", !ok);
 }
 function checks(h) {
-  const rows = [["api", "API"], ["reviewer", "Reviewer wallet"], ["keys", "Keys held by the server"], ["raydium", "Raydium route"], ["accounts", "Task accounts"], ["token", "Stock token controls"], ["agents", "MCP server"], ["source", "Source code"]];
+  const rows = [["api", "API"], ["reviewer", "Reviewer wallet"], ["keys", "Keys held by the server"], ["raydium", "Raydium route"], ["accounts", "Task accounts"], ["token", "Stock token controls"], ["agents", "MCP server"], ["kit", "Agent kit"], ["source", "Source code"]];
   if (!$("#check-rows").children.length) $("#check-rows").innerHTML = rows.map(([id, k]) => `<div class="row" data-check="${id}"><span class="k">${k}</span><span class="v">…</span><span class="s"></span></div>`).join("");
   if (!h) return setCheck("api", "The API did not answer.", false);
   setCheck("api", `<a href="${API}/health" target="_blank" rel="noopener">${esc(h.links.api)}/health</a> · ${esc(h.network)}`, true);
@@ -263,6 +282,8 @@ function checks(h) {
   api("GET", "/tasks?status=open").then((r) => setCheck("accounts", r.tasks.length ? `${sol(h.totals.locked.sol)} locked in ${r.tasks.length} account(s): ${r.tasks.slice(0, 4).map((t) => acctLink(t.escrow)).join(", ")}` : "No open task, so nothing is locked.", true)).catch(() => setCheck("accounts", "Not read.", false));
   api("GET", "/stocks/" + h.stocks[0]).then((s) => setCheck("token", `${esc(s.symbol)} ${acctLink(s.mint)} · freeze: ${s.controls.freezeAccounts === "nobody" ? "nobody" : acctLink(s.controls.freezeAccounts)} · pause: ${s.controls.pauseTransfers === "nobody" ? "nobody" : acctLink(s.controls.pauseTransfers)}`, true)).catch(() => setCheck("token", "Not read.", false));
   fetch(API + "/mcp").then((r) => r.json()).then((m) => setCheck("agents", `<a href="${API}/mcp" target="_blank" rel="noopener">${esc(m.endpoint)}</a> · ${m.tools.length} tools · signs ${esc(m.signs.split(":")[0])}`, true)).catch(() => setCheck("agents", "Not read.", false));
+  fetch("agent/robodata-agent.mjs").then((r) => (r.ok ? r.text() : Promise.reject())).then((code) => setCheck("kit", `<a href="agent/robodata-agent.mjs" target="_blank" rel="noopener">robodata-agent.mjs</a> · ${code.split("\n").length} lines, no dependency · signs only the stake of its own submission`, true)).catch(() => setCheck("kit", "Not read.", false));
+  kit(h);
   const src = LINKS.github || LINKS.source;
   setCheck("source", src ? `<a href="${esc(src)}" target="_blank" rel="noopener">${esc(src.replace(/^https?:\/\//, ""))}</a>` : "Every route is described under Docs.", true);
 }
@@ -288,6 +309,7 @@ const ACCEPT = FILES.map((x) => "." + x).join(",");
 const size = (bytes) => (bytes >= 1e6 ? num(bytes / 1e6, 1) + " MB" : bytes >= 1e3 ? num(bytes / 1e3, 1) + " kB" : bytes + " B");
 // How a submission is named in a list, and what the automatic checks said about it.
 const what = (c) => (c.kind === "link" ? "a link" : esc(c.name) + " · " + size(c.bytes));
+const agentTag = (c) => (c.agent ? ` <span class="tag">agent · ${esc(c.agent)}</span>` : "");
 const checksTag = (k) => (k ? ` <span class="tag${k.passed ? "" : " bad"}">checks ${k.ok}/${k.of}</span>` : "");
 const reportHtml = (r) => `<div class="report"><div class="l1">Automatic checks<span class="tag${r.passed ? "" : " bad"}">${r.ok}/${r.of} passed</span></div>${r.checks.map((c) => `<div class="ck ${c.ok ? "ok" : c.soft ? "soft" : "no"}"><i aria-hidden="true">${c.ok ? "✓" : c.soft ? "!" : "✕"}</i><b>${esc(c.check)}</b><span>${esc(c.detail)}</span></div>`).join("")}</div>`;
 // The three ways to hand work in. Each one ends as one file, so the same hash, stake and upload apply.
@@ -352,7 +374,7 @@ async function taskView(page, id) {
         <dt>Posted by</dt><dd>${acctLink(t.poster)}${t.funded && t.funded.signature ? " · funded in " + txLink(t.funded.signature) : ""}</dd>
         <dt>Reviewer</dt><dd>${acctLink(t.reviewer)}</dd>
         ${t.closed ? `<dt>Closed</dt><dd>${t.closed.reason === "filled" ? "every place was paid" : "the rest went back to the poster" + (t.closed.signature ? " in " + txLink(t.closed.signature) : "")}</dd>` : ""}</dl></div>
-      <div class="panel"><h3>Submissions</h3>${submissions.length ? `<div class="list">${submissions.map((c) => `<div class="item"><div><div class="l1">${acctLink(c.contributor)} ${badge(c.status)}</div><div class="l2 mono">${esc(c.sha256.slice(0, 20))}… · ${what(c)}${checksTag(c.checks)}${c.decided && c.decided.amount ? " · " + num(c.decided.amount, 6) + " " + esc(c.decided.symbol) : c.stock && !c.decided ? " · wants " + esc(c.stock) : ""}${c.decided && c.decided.note ? " · “" + esc(c.decided.note) + "”" : ""}</div></div><div class="acts">${c.decided ? txLink(c.decided.signature, "decision") : c.staked ? txLink(c.staked.signature, "stake") : ""}</div></div>`).join("")}</div>` : `<p class="note">No submission yet.</p>`}
+      <div class="panel"><h3>Submissions</h3>${submissions.length ? `<div class="list">${submissions.map((c) => `<div class="item"><div><div class="l1">${acctLink(c.contributor)} ${badge(c.status)}${agentTag(c)}</div><div class="l2 mono">${esc(c.sha256.slice(0, 20))}… · ${what(c)}${checksTag(c.checks)}${c.decided && c.decided.amount ? " · " + num(c.decided.amount, 6) + " " + esc(c.decided.symbol) : c.stock && !c.decided ? " · wants " + esc(c.stock) : ""}${c.decided && c.decided.note ? " · “" + esc(c.decided.note) + "”" : ""}</div></div><div class="acts">${c.decided ? txLink(c.decided.signature, "decision") : c.staked ? txLink(c.staked.signature, "stake") : ""}</div></div>`).join("")}</div>` : `<p class="note">No submission yet.</p>`}
         ${t.places.paid ? `<p class="note">Approved submissions: <a href="${API}/tasks/${esc(t.id)}/export.json" target="_blank" rel="noopener">export.json</a> · <a href="${API}/tasks/${esc(t.id)}/export.csv">export.csv</a></p>` : ""}</div>
     </div><div>
       <div class="panel" id="send"><h3>${t.status === "draft" ? "Fund this task" : "Send your work"}</h3>${send()}</div>
@@ -500,7 +522,7 @@ async function reviewView(page) {
   const me = !!q.reviewer && W.address === q.reviewer;
   page.innerHTML = `<div class="page"><div class="head"><h1 class="t">Review</h1><p>Every submission waiting for a decision. ${q.reviewer ? "Decisions are signed by " + acctLink(q.reviewer) + "." : "Decisions are signed by the reviewer wallet."}</p></div>
     ${me ? "" : `<div class="panel"><p class="p">The queue is public. Opening a submission and deciding need the reviewer wallet${W.address ? "; the wallet connected here is " + short(W.address) : ""}.</p></div>`}
-    <div class="panel"><h3>Submissions</h3>${q.submissions.length ? `<div class="list">${q.submissions.map((c) => `<div class="item" data-submission="${esc(c.id)}"><div><div class="l1">${esc(c.taskTitle)} ${badge(c.status)}</div><div class="l2">${acctLink(c.contributor)} · ${what(c)}${checksTag(c.checks)} · reward ${sol(c.reward.sol)} in ${esc(c.stock)} · <a class="tx" href="#/task/${esc(c.task)}">task</a></div></div>
+    <div class="panel"><h3>Submissions</h3>${q.submissions.length ? `<div class="list">${q.submissions.map((c) => `<div class="item" data-submission="${esc(c.id)}"><div><div class="l1">${esc(c.taskTitle)} ${badge(c.status)}${agentTag(c)}</div><div class="l2">${acctLink(c.contributor)} · ${what(c)}${checksTag(c.checks)} · reward ${sol(c.reward.sol)} in ${esc(c.stock)} · <a class="tx" href="#/task/${esc(c.task)}">task</a></div></div>
       <div class="acts">${me ? `${c.status === "pending" ? `<button class="btn line small" data-act="watch" type="button">Open</button><button class="btn fill small" data-act="pay" type="button">Pay in ${esc(c.stock)}</button>` : ""}<button class="btn warn small" data-act="reject" type="button">Reject</button><button class="btn line small" data-act="return" type="button">Hand back</button>` : ""}</div>
       ${me ? `<input class="why" data-why aria-label="Reason, shown to the contributor" placeholder="Reason for a rejection, shown to the contributor" maxlength="280" style="grid-column:1/-1;background:#000;border:1px solid var(--line2);border-radius:10px;padding:10px 12px;min-height:44px;font-size:15px">` : ""}</div>`).join("")}</div>` : `<p class="note">No submission is waiting.</p>`}</div>
     ${q.closing.length ? `<div class="panel"><h3>Tasks closing</h3><div class="list">${q.closing.map((t) => `<div class="item" data-task="${esc(t.id)}"><div><div class="l1">${esc(t.title)}</div><div class="l2">${sol(t.locked.sol)} to send back to ${acctLink(t.poster)} · ${t.places.waiting} submission(s) in review</div></div><div class="acts">${me ? `<button class="btn fill small" data-act="refund" type="button">Refund</button>` : ""}</div></div>`).join("")}</div></div>` : ""}</div>`;
@@ -587,6 +609,8 @@ async function docsView(page) {
     <div class="scroll"><table class="table"><thead><tr><th></th><th>Route</th><th>What it does</th></tr></thead><tbody>${R.map(([m, r, d]) => `<tr><td><code>${m}</code></td><td><code>${esc(r)}</code></td><td>${esc(d)}</td></tr>`).join("")}</tbody></table></div>
     <h3>Robots MCP</h3>
     <p>The same market is offered as Model Context Protocol tools at <code>${esc(location.origin + location.pathname.replace(/[^/]*$/, "") + MCP)}</code>: one JSON-RPC message per POST, no session, no key. <a href="${API}/mcp" target="_blank" rel="noopener">${API}/mcp</a> lists the tools. The ones that move SOL return an unsigned transaction; the agent’s wallet signs it and <code>send_signed_transaction</code> carries it.</p>
+    <h3>Agents</h3>
+    <p>An agent needs a wallet of its own to stake. <a href="agent/robodata-agent.mjs" target="_blank" rel="noopener">robodata-agent.mjs</a> is one file with no dependency that makes one and works a task from start to finish: <code>wallet</code>, <code>tasks</code>, <code>task</code>, <code>check</code>, <code>submit</code>, <code>status</code>. It reads each transaction before signing and signs only the stake of its own submission, never above 0.05 SOL. A submission can carry an <code>agent</code> name (a field of <code>POST /tasks/{task}/submissions</code>); it is shown next to the work and is a label, not a proof.</p>
     <h3>Try it</h3>
     <pre class="code" id="curl">curl ${esc(base)}/health</pre><pre class="code" id="live" style="margin-top:10px">…</pre></div>`;
   try {
@@ -622,7 +646,7 @@ async function route() {
   const page = $("#page"), isHome = !views[name];
   $('[data-view="home"]').hidden = !isHome; page.hidden = isHome;
   $$("[data-nav]").forEach((a) => a.classList.toggle("on", a.dataset.nav === (name === "task" ? "tasks" : name)));
-  if (isHome) { page.innerHTML = ""; await home(); if (name === "mcp" || name === "agents") for (const wait of [0, 500, 1400]) setTimeout(() => { if (location.hash === "#/" + name) $("#mcp").scrollIntoView(); }, wait); return; }
+  if (isHome) { page.innerHTML = ""; await home(); if (name === "mcp" || name === "agents") for (const wait of [0, 500, 1400]) setTimeout(() => { if (location.hash === "#/" + name) $(name === "agents" ? "#agents" : "#mcp").scrollIntoView(); }, wait); return; }
   page.onclick = null; page.innerHTML = "";
   scrollTo(0, 0);
   try { await views[name](page, arg); } catch (e) { say(e); }

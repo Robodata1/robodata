@@ -4,6 +4,8 @@
 
 import { escrowOf } from "../lib/solana.mjs";
 import { STOCKS } from "../lib/stocks.mjs";
+import { readFileSync } from "node:fs";
+import { agent, walletFrom, newWalletBytes } from "../agent/robodata-agent.mjs";
 
 const site = (process.argv[2] || "").replace(/\/+$/, "");
 if (!/^https?:\/\//.test(site)) { console.error("Give the address: node scripts/check-live.mjs https://example.com"); process.exit(1); }
@@ -73,6 +75,16 @@ if (open) await check("MCP: a task is prepared as an unsigned transaction, simul
 });
 await check("MCP: nothing is carried that this market did not build", async () => { const r = await tool("send_signed_transaction", { transaction: "AAAA" }); must(r.isError === true, "carried"); return r.structuredContent.error; });
 await check("MCP: an unknown tool and a GET are refused", async () => { const r = await rpc("tools/call", { name: "sign_for_me" }); must(r.json.error && r.json.error.code === -32602, "code"); const g = await ask(site + "/mcp"); must(g.status === 405, "GET " + g.status); });
+
+// The agent kit: the file served is the one in this repository, and it works against this market.
+// Its wallet here is made in memory and thrown away: nothing is staked.
+// (a hosted copy names its own address in the file; a local run serves the file untouched)
+const kitFile = (name) => readFileSync(new URL("../agent/" + name, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+for (const name of ["robodata-agent.mjs", "SKILL.md"]) await check("agent kit: " + name + " is served as it is in the repository", async () => { const r = await ask(site + "/agent/" + name); must(r.status === 200, "status " + r.status); const served = r.text.replace(/\r\n/g, "\n"); must(served === kitFile(name) || served === kitFile(name).replaceAll("https://www.robodata-o.com", site), "the served file differs"); return r.text.split("\n").length + " lines"; });
+const robot = agent({ site, wallet: walletFrom(newWalletBytes()) });
+await check("agent kit: an agent reads the tasks", async () => { const list = await robot.tasks(); must(Array.isArray(list), "no list"); return list.length + " task(s)"; });
+await check("agent kit: an agent has its code checked", async () => { const c = await robot.check({ name: "gripper.py", bytes: Buffer.from("def can_grasp(width_mm, weight_g):\n    return 0 < width_mm <= 85 and 0 < weight_g <= 500\n") }); must(c.checks && c.checks.passed, "not passed"); return c.checks.ok + "/" + c.checks.of + " passed"; });
+await check("agent kit: an agent's wallet has a page of its own", async () => { const p = await robot.status(); must(Array.isArray(p.submissions) && p.submissions.length === 0, "unexpected"); return "empty, as a new wallet's should be"; });
 
 console.log(bad ? `\n${bad} of ${n} failed` : `\nall ${n} checks passed, nothing was signed or sent`);
 process.exit(bad ? 1 : 0);
