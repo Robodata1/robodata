@@ -159,7 +159,42 @@ async function home() {
 }
 
 Same rows as CSV:  …/export.csv`;
+  agents();
   refreshHome();
+}
+
+// The agents' door: the page speaks to the MCP server the way an agent does, and shows what comes back.
+const MCP = "mcp";
+async function agents() {
+  const out = $("#mcp-out"), calls = $("#mcp-calls");
+  const where = location.origin + location.pathname.replace(/[^/]*$/, "") + MCP;
+  $("#mcp-cmd").textContent = "claude mcp add --transport http robodata " + where;
+  $("#mcp-copy").onclick = async () => { try { await navigator.clipboard.writeText($("#mcp-cmd").textContent); toast("Command copied."); } catch { toast("Select the command and copy it."); } };
+  const samples = [["list_tasks", {}], ["market_status", {}], ["stock_prices", {}], ["check_work", { name: "gripper.py", content: "def can_grasp(width_mm, weight_g):\n    return 0 < width_mm <= 85 and 0 < weight_g <= 500\n" }], ["check_work", { link: "https://github.com/Robodata1/robodata" }]];
+  calls.innerHTML = samples.map(([name, args], i) => `<button class="chip" type="button" data-call="${i}">${esc(name)}${args.link ? " · link" : args.name ? " · code" : ""}</button>`).join("");
+  const run = async (i) => {
+    const [name, args] = samples[i], message = { jsonrpc: "2.0", id: i + 1, method: "tools/call", params: { name, arguments: args } };
+    $$("[data-call]", calls).forEach((b) => b.classList.toggle("on", b.dataset.call === String(i)));
+    out.textContent = "POST " + where + "\n" + JSON.stringify(message) + "\n\n…";
+    const started = performance.now();
+    try {
+      const res = await fetch(MCP, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(message) });
+      const body = await res.json(), value = body.result ? body.result.structuredContent : body.error;
+      const text = JSON.stringify(value, null, 2), lines = text.split("\n");
+      out.textContent = "POST " + where + "\n" + JSON.stringify(message) + "\n\n" + res.status + " · " + Math.round(performance.now() - started) + " ms\n" + (lines.length > 70 ? lines.slice(0, 70).join("\n") + "\n… " + (lines.length - 70) + " more lines" : text);
+    } catch { out.textContent = "The MCP server did not answer. Try again in a moment."; }
+  };
+  let ran = false;
+  calls.onclick = (e) => { const b = e.target.closest("[data-call]"); if (b) { ran = true; run(Number(b.dataset.call)); } };
+  // The first call is made when the section comes into view, so the box shows a real answer.
+  if ("IntersectionObserver" in window) {
+    const seen = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { seen.disconnect(); if (!ran) { ran = true; run(0); } } }, { threshold: 0.3 });
+    seen.observe(out);
+  }
+  try {
+    const told = await (await fetch(API + "/mcp")).json();
+    $("#mcp-count").textContent = told.tools.length + " tools · " + told.tools.filter((t) => t.readOnly).length + " only read · the others return an unsigned transaction or carry one your wallet has signed.";
+  } catch { $("#mcp-count").textContent = ""; }
 }
 async function refreshHome() {
   api("GET", "/health").then((h) => {
@@ -201,7 +236,7 @@ function setCheck(id, html, ok) {
   $(".v", row).innerHTML = html; const s = $(".s", row); s.textContent = ok ? "read " + new Date().toLocaleTimeString("en-GB") : "no answer"; s.classList.toggle("bad", !ok);
 }
 function checks(h) {
-  const rows = [["api", "API"], ["reviewer", "Reviewer wallet"], ["keys", "Keys held by the server"], ["raydium", "Raydium route"], ["accounts", "Task accounts"], ["token", "Stock token controls"], ["source", "Source code"]];
+  const rows = [["api", "API"], ["reviewer", "Reviewer wallet"], ["keys", "Keys held by the server"], ["raydium", "Raydium route"], ["accounts", "Task accounts"], ["token", "Stock token controls"], ["agents", "MCP server"], ["source", "Source code"]];
   if (!$("#check-rows").children.length) $("#check-rows").innerHTML = rows.map(([id, k]) => `<div class="row" data-check="${id}"><span class="k">${k}</span><span class="v">…</span><span class="s"></span></div>`).join("");
   if (!h) return setCheck("api", "The API did not answer.", false);
   setCheck("api", `<a href="${API}/health" target="_blank" rel="noopener">${esc(h.links.api)}/health</a> · ${esc(h.network)}`, true);
@@ -210,6 +245,7 @@ function checks(h) {
   if (prices) quotes(prices);
   api("GET", "/tasks?status=open").then((r) => setCheck("accounts", r.tasks.length ? `${sol(h.totals.locked.sol)} locked in ${r.tasks.length} account(s): ${r.tasks.slice(0, 4).map((t) => acctLink(t.escrow)).join(", ")}` : "No open task, so nothing is locked.", true)).catch(() => setCheck("accounts", "Not read.", false));
   api("GET", "/stocks/" + h.stocks[0]).then((s) => setCheck("token", `${esc(s.symbol)} ${acctLink(s.mint)} · freeze: ${s.controls.freezeAccounts === "nobody" ? "nobody" : acctLink(s.controls.freezeAccounts)} · pause: ${s.controls.pauseTransfers === "nobody" ? "nobody" : acctLink(s.controls.pauseTransfers)}`, true)).catch(() => setCheck("token", "Not read.", false));
+  fetch(API + "/mcp").then((r) => r.json()).then((m) => setCheck("agents", `<a href="${API}/mcp" target="_blank" rel="noopener">${esc(m.endpoint)}</a> · ${m.tools.length} tools · signs ${esc(m.signs.split(":")[0])}`, true)).catch(() => setCheck("agents", "Not read.", false));
   const src = LINKS.github || LINKS.source;
   setCheck("source", src ? `<a href="${esc(src)}" target="_blank" rel="noopener">${esc(src.replace(/^https?:\/\//, ""))}</a>` : "Every route is described under Docs.", true);
 }
@@ -522,6 +558,8 @@ async function docsView(page) {
     <p>Uploading, opening a submission and reviewing ask who you are. Your wallet signs a short text with the time in it; send the address, the time and the signature in the headers <code>x-wallet</code>, <code>x-time</code>, <code>x-signature</code> (base64). Nothing is stored. A sign-in lasts 12 hours.</p>
     <h3>Routes</h3>
     <div class="scroll"><table class="table"><thead><tr><th></th><th>Route</th><th>What it does</th></tr></thead><tbody>${R.map(([m, r, d]) => `<tr><td><code>${m}</code></td><td><code>${esc(r)}</code></td><td>${esc(d)}</td></tr>`).join("")}</tbody></table></div>
+    <h3>Robots MCP</h3>
+    <p>The same market is offered as Model Context Protocol tools at <code>${esc(location.origin + location.pathname.replace(/[^/]*$/, "") + MCP)}</code>: one JSON-RPC message per POST, no session, no key. <a href="${API}/mcp" target="_blank" rel="noopener">${API}/mcp</a> lists the tools. The ones that move SOL return an unsigned transaction; the agent’s wallet signs it and <code>send_signed_transaction</code> carries it.</p>
     <h3>Try it</h3>
     <pre class="code" id="curl">curl ${esc(base)}/health</pre><pre class="code" id="live" style="margin-top:10px">…</pre></div>`;
   try {
@@ -557,7 +595,7 @@ async function route() {
   const page = $("#page"), isHome = !views[name];
   $('[data-view="home"]').hidden = !isHome; page.hidden = isHome;
   $$("[data-nav]").forEach((a) => a.classList.toggle("on", a.dataset.nav === (name === "task" ? "tasks" : name)));
-  if (isHome) { page.innerHTML = ""; return home(); }
+  if (isHome) { page.innerHTML = ""; await home(); if (name === "mcp" || name === "agents") for (const wait of [0, 500, 1400]) setTimeout(() => { if (location.hash === "#/" + name) $("#mcp").scrollIntoView(); }, wait); return; }
   page.onclick = null; page.innerHTML = "";
   scrollTo(0, 0);
   try { await views[name](page, arg); } catch (e) { say(e); }

@@ -43,7 +43,7 @@ const add = (target, content) => {
 };
 
 add("api/index.mjs", read("api/index.mjs"));
-const LIB = ["app.mjs", "config.mjs", "inspect.mjs", "market.mjs", "proof.mjs", "raydium.mjs", "solana.mjs", "stocks.mjs", "store.mjs"];
+const LIB = ["app.mjs", "config.mjs", "inspect.mjs", "market.mjs", "mcp.mjs", "proof.mjs", "raydium.mjs", "solana.mjs", "stocks.mjs", "store.mjs"];
 for (const f of LIB) add("lib/" + f, read("lib/" + f));
 add("lib/site.json", JSON.stringify({ site, reviewer, links: Object.fromEntries(Object.entries(links).filter(([, v]) => v)) }, null, 2) + "\n");
 
@@ -65,7 +65,7 @@ add("public/version.txt", build);
 add("public/links.json", JSON.stringify(links, null, 2) + "\n");
 for (const f of fs.readdirSync(path.join(root, "site", "assets"))) add("public/assets/" + f, fs.readFileSync(path.join(root, "site", "assets", f)));
 
-const sources = ["README.md", "package.json", "api/index.mjs", ...LIB.map((f) => "lib/" + f), "lib/devchain.mjs", "lib/serve.mjs", "scripts/check-mainnet.mjs", "scripts/check-live.mjs", "scripts/deploy.mjs", "test/fakes.mjs", "test/market.test.mjs", "site/index.html", "site/style.css", "site/app.js", "site/hero.js"];
+const sources = ["README.md", "package.json", "api/index.mjs", ...LIB.map((f) => "lib/" + f), "lib/devchain.mjs", "lib/serve.mjs", "scripts/check-mainnet.mjs", "scripts/check-live.mjs", "scripts/deploy.mjs", "test/fakes.mjs", "test/market.test.mjs", "test/mcp.test.mjs", "site/index.html", "site/style.css", "site/app.js", "site/hero.js"];
 const rows = [];
 for (const f of sources) { const text = read(f); add("public/source/" + f + ".txt", text); rows.push(`<li><a href="${f}.txt">${f}</a><span>${text.split("\n").length.toLocaleString("en-US")} lines</span></li>`); }
 add("public/source/index.html", `<!doctype html>
@@ -96,7 +96,7 @@ add("vercel.json", JSON.stringify({
   $schema: "https://openapi.vercel.sh/vercel.json",
   framework: null, buildCommand: "", outputDirectory: "public", cleanUrls: false,
   functions: { "api/index.mjs": { includeFiles: "lib/**", maxDuration: 60, memory: 1024 } },
-  rewrites: [{ source: "/api/:path*", destination: "/api/index?__path=:path*" }],
+  rewrites: [{ source: "/mcp", destination: "/api/index?__path=mcp" }, { source: "/api/:path*", destination: "/api/index?__path=:path*" }],
   headers: [
     { source: "/assets/(.*)", headers: [{ key: "cache-control", value: "public, max-age=3600" }] },
     { source: "/source/(.*)\\.txt", headers: [{ key: "content-type", value: "text/plain; charset=utf-8" }] },

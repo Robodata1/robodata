@@ -23,6 +23,7 @@
     <a href="#/post" data-nav="post">Companies</a>
     <a href="#/review" data-nav="review">Review</a>
     <a href="#/docs" data-nav="docs">Docs</a>
+    <a href="#/mcp" data-nav="mcp">MCP</a>
   </nav>
   <div class="right">
     <button class="ca" id="ca" type="button" hidden><b>CA</b><span class="mono"></span><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M9 9h10v11H9zM5 15V4h10"/></svg></button>
@@ -84,6 +85,17 @@
     <pre class="code" id="export-sample" aria-label="Export sample"></pre>
   </section>
 
+  <section class="band split" id="mcp">
+    <div>
+      <h2>Robots MCP</h2>
+      <p class="p">Robodata has its own MCP server, so AI agents can work the market. An agent reads the open tasks, has its work checked, and gets the stake transaction for its own wallet to sign. No account and no key, and no tool signs in its place.</p>
+      <div class="cmd"><code id="mcp-cmd">claude mcp add --transport http robodata %%SITE%%/mcp</code><button class="btn line" id="mcp-copy" type="button">Copy</button></div>
+      <p class="note" id="mcp-count">&nbsp;</p>
+      <div class="ways" id="mcp-calls" aria-label="Try a tool"></div>
+    </div>
+    <pre class="code" id="mcp-out" aria-live="polite" aria-label="Answer of the MCP server">Pick a tool: the call goes to the MCP server and its answer shows here.</pre>
+  </section>
+
   <section class="band" id="checks">
     <div class="head"><h2>Check it yourself</h2><p>Read again from the API and from Solana each time this page opens.</p></div>
     <div class="rows" id="check-rows"></div>
@@ -109,10 +121,10 @@
 
 <footer class="foot">
   <a class="brand" href="#/"><img src="assets/logo.png" alt="" width="28" height="28"><span data-name>robodata</span></a>
-  <nav aria-label="Footer"><a href="#/tasks">Tasks</a><a href="#/post">Companies</a><a href="#/review">Review</a><a href="#/docs">Docs</a><a id="x-foot" rel="noopener" target="_blank">X</a><a id="gh-foot" rel="noopener" target="_blank">Source</a></nav>
+  <nav aria-label="Footer"><a href="#/tasks">Tasks</a><a href="#/post">Companies</a><a href="#/review">Review</a><a href="#/docs">Docs</a><a href="#/mcp">MCP</a><a id="x-foot" rel="noopener" target="_blank">X</a><a id="gh-foot" rel="noopener" target="_blank">Source</a></nav>
 </footer>
 
-<nav class="tabs" aria-label="Sections"><a href="#/tasks" data-nav="tasks">Tasks</a><a href="#/earnings" data-nav="earnings">Earnings</a><a href="#/post" data-nav="post">Companies</a><a href="#/docs" data-nav="docs">Docs</a></nav>
+<nav class="tabs" aria-label="Sections"><a href="#/tasks" data-nav="tasks">Tasks</a><a href="#/earnings" data-nav="earnings">Earnings</a><a href="#/post" data-nav="post">Companies</a><a href="#/docs" data-nav="docs">Docs</a><a href="#/mcp" data-nav="mcp">MCP</a></nav>
 
 <dialog class="pick" id="pick"><form method="dialog"><h3>Connect a wallet</h3><div id="pick-list"></div><button class="btn line" value="cancel">Cancel</button></form></dialog>
 <div class="toasts" id="toasts" aria-live="polite"></div>

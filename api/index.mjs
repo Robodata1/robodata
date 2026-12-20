@@ -10,6 +10,7 @@ import { raydium } from "../lib/raydium.mjs";
 import { blobStore } from "../lib/store.mjs";
 import { market } from "../lib/market.mjs";
 import { app } from "../lib/app.mjs";
+import { withMcp } from "../lib/mcp.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const conf = JSON.parse(fs.readFileSync(path.join(here, "..", "lib", "site.json"), "utf8"));
@@ -20,7 +21,7 @@ function ready() {
   if (handle) return handle;
   const sol = chain({ endpoints }), ray = raydium();
   const mk = market({ store: blobStore({ prefix: "market" }), sol, ray, reviewer: conf.reviewer || "", publicBase: conf.site + "/api" });
-  return (handle = app({ mk, sol, ray, site: conf.site, links: conf.links }));
+  return (handle = withMcp(app({ mk, sol, ray, site: conf.site, links: conf.links }), { site: conf.site }));
 }
 
 export default async function handler(req, res) {

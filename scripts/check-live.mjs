@@ -48,5 +48,25 @@ await check("unknown route", async () => { const r = await ask("/nope"); must(r.
 if (open) await check("bad input is named", async () => { const r = await post("/tasks", { poster: POSTER, title: "x", brief: "short", stock: "NVDAx", rewardSol: 0.02, places: 1 }); must(r.status === 400 && r.json.message, "status " + r.status); return r.json.error; });
 await check("wallet page", async () => { const r = await ask("/wallets/" + POSTER); must(r.status === 200 && Array.isArray(r.json.tasks), "status " + r.status); });
 
+// The agents' door: the Model Context Protocol server, spoken to the way an agent does.
+let rid = 1;
+const rpc = (method, params) => post(site + "/mcp", { jsonrpc: "2.0", id: rid++, method, ...(params ? { params } : {}) });
+const tool = async (name, args = {}) => { const r = await rpc("tools/call", { name, arguments: args }); must(r.status === 200 && r.json && r.json.result, "status " + r.status + " " + r.text.slice(0, 120)); return r.json.result; };
+let tools = [];
+await check("MCP: handshake", async () => { const r = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "outside-check", version: "1" } }); must(r.status === 200 && r.json.result.serverInfo.name && r.json.result.capabilities.tools, "status " + r.status); return r.json.result.serverInfo.name + " · " + r.json.result.protocolVersion; });
+await check("MCP: tool list", async () => { const r = await rpc("tools/list"); tools = r.json.result.tools; must(tools.length >= 16 && tools.every((t) => t.description && t.inputSchema), "tools " + tools.length); return tools.length + " tools"; });
+await check("MCP: described, and announced by the health route", async () => { const r = await ask("/mcp"); must(r.status === 200 && r.json.tools.length === tools.length && r.json.endpoint === site + "/mcp" && health.agents && health.agents.mcp === site + "/mcp", "status " + r.status); return r.json.endpoint; });
+await check("MCP: also answers under /api/mcp", async () => { const r = await post(site + "/api/mcp", { jsonrpc: "2.0", id: 1, method: "ping" }); must(r.status === 200 && r.json.result, "status " + r.status); });
+await check("MCP: an agent reads the tasks", async () => { const r = await tool("list_tasks", { status: "all" }); must(!r.isError && Array.isArray(r.structuredContent.tasks), "error"); return r.structuredContent.tasks.length + " task(s)"; });
+await check("MCP: an agent has code checked", async () => { const r = await tool("check_work", { name: "gripper.py", content: "def can_grasp(w, g):\n    return 0 < w <= 85 and 0 < g <= 500\n" }); must(r.structuredContent.checks.passed && /^[0-9a-f]{64}$/.test(r.structuredContent.sha256), "checks"); return r.structuredContent.checks.ok + "/" + r.structuredContent.checks.of + " passed"; });
+await check("MCP: broken work is refused before any stake", async () => { const r = await tool("check_work", { name: "data.json", content: "{ not json" }); must(r.structuredContent.checks.passed === false, "passed"); });
+if (open) await check("MCP: a task is prepared as an unsigned transaction, simulated on mainnet", async () => {
+  const r = await tool("prepare_task", { wallet: POSTER, title: "Outside check", brief: "A task prepared by the outside check through the MCP server. It is never funded.", stock: "NVDAx", rewardSol: 0.02, places: 1 });
+  must(!r.isError && r.structuredContent.transaction && r.structuredContent.simulation.ok, JSON.stringify(r.structuredContent).slice(0, 160));
+  return r.structuredContent.task.id + " · " + r.structuredContent.simulation.units + " units";
+});
+await check("MCP: nothing is carried that this market did not build", async () => { const r = await tool("send_signed_transaction", { transaction: "AAAA" }); must(r.isError === true, "carried"); return r.structuredContent.error; });
+await check("MCP: an unknown tool and a GET are refused", async () => { const r = await rpc("tools/call", { name: "sign_for_me" }); must(r.json.error && r.json.error.code === -32602, "code"); const g = await ask(site + "/mcp"); must(g.status === 405, "GET " + g.status); });
+
 console.log(bad ? `\n${bad} of ${n} failed` : `\nall ${n} checks passed, nothing was signed or sent`);
 process.exit(bad ? 1 : 0);
