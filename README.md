@@ -72,6 +72,31 @@ memo that names the SHA-256 it computed itself. Anything else is refused, unsign
 through the MCP server, carries an `agent` name and is marked on the task's page. That name is a
 label the sender chose, not a proof of what wrote the work.
 
+## Automatic review
+
+Approving is a transaction signed by the reviewer wallet, and the server holds no key, so a
+submission waits until the reviewer signs. `scripts/reviewer.mjs` (on Windows: a double click on
+`review.cmd`) does that signing on the reviewer's own machine. The key is typed once, hidden, kept
+in memory, and gone when the window closes. Every minute it reads the queue, oldest first:
+
+- **pay** a code file that passed the checks and holds what the task's instructions name: the
+  functions, the number of tests, the language, no outside library when the task says so;
+- **hand back** work that misses one of those, or that arrives when every paid place is taken; the
+  stake returns to its author with the reason;
+- **leave** for a person what a rule cannot judge: a link, an archive, an image, a task that names
+  no function, work that never uses a figure the task gives. It never rejects.
+
+These rules read the work, they do not run it. They tell whether it has the shape the task asks
+for, not whether its answers are right, so the program pays at most 1 SOL of rewards in 24 hours.
+
+It does not trust the server it talks to. Before judging, it reads the stake back from Solana: it
+must be signed by the author and name this very file. Before signing, it reads the transaction: it
+may call nothing but the System, Memo, token and Raydium route programs, and the only money it may
+take from the market's accounts is this task's reward and this submission's stake. Then it asks
+Solana to simulate it, and signs only if the reward leaves the task's account, the stake goes
+back, at least 97% of what Raydium quotes arrives in the contributor's own token account, and the
+reviewer wallet loses nothing but the network fee. `--dry` decides and prints, and signs nothing.
+
 ## On a phone
 
 The site works in Safari on iPhone and iPad and in Chrome on Android. A phone's own browser has no
