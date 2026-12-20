@@ -57,12 +57,27 @@ async function connectWith(wallet, silent) {
   try { localStorage.setItem("market.wallet", wallet.name); } catch {}
   paintWallet(); route();
 }
+// A phone's own browser (Safari, Chrome) has no wallet extension: the page is opened inside the wallet app instead.
+const PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const show = (dialog) => { if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", ""); };
+const APPS = [
+  ["Phantom", (u, r) => "https://phantom.app/ul/browse/" + u + "?ref=" + r],
+  ["Solflare", (u, r) => "https://solflare.com/ul/v1/browse/" + u + "?ref=" + r],
+  ["Backpack", (u, r) => "https://backpack.app/ul/browse/" + u + "?ref=" + r],
+];
+function openInWallet() {
+  const here = location.href, u = encodeURIComponent(here), r = encodeURIComponent(location.origin);
+  $("#open-in-list").innerHTML = APPS.map(([name, link]) => `<a class="w" href="${esc(link(u, r))}" rel="noopener"><span class="g" aria-hidden="true">${name[0]}</span><b>${name}</b><small>Open</small></a>`).join("");
+  $("#open-in-copy").onclick = async () => { try { await navigator.clipboard.writeText(here); toast("Link copied. Paste it in your wallet’s browser."); } catch { toast(esc(here)); } };
+  show($("#open-in"));
+}
 async function connect() {
   const list = usable();
+  if (!list.length && PHONE) return openInWallet();
   if (!list.length) return toast('No Solana wallet found in this browser. Install <a href="https://phantom.com" target="_blank" rel="noopener">Phantom</a>, Solflare, Backpack or Jupiter, or open this page in your wallet’s browser.', true);
   if (list.length === 1) return connectWith(list[0]).catch(say);
   $("#pick-list").innerHTML = list.map((w, i) => `<button class="w" type="button" data-w="${i}">${w.icon ? `<img src="${esc(w.icon)}" alt="">` : ""}${esc(w.name)}</button>`).join("");
-  $("#pick").showModal();
+  show($("#pick"));
   $("#pick-list").onclick = (e) => { const b = e.target.closest("[data-w]"); if (!b) return; $("#pick").close(); connectWith(list[+b.dataset.w]).catch(say); };
 }
 function disconnect() {
@@ -188,7 +203,7 @@ async function agents() {
   calls.onclick = (e) => { const b = e.target.closest("[data-call]"); if (b) { ran = true; run(Number(b.dataset.call)); } };
   // The first call is made when the section comes into view, so the box shows a real answer.
   if ("IntersectionObserver" in window) {
-    const seen = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { seen.disconnect(); if (!ran) { ran = true; run(0); } } }, { threshold: 0.3 });
+    const seen = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { seen.disconnect(); if (!ran) { ran = true; run(0); } } }, { threshold: 0.1 });
     seen.observe(out);
   }
   try {
@@ -275,7 +290,7 @@ const checksTag = (k) => (k ? ` <span class="tag${k.passed ? "" : " bad"}">check
 const reportHtml = (r) => `<div class="report"><div class="l1">Automatic checks<span class="tag${r.passed ? "" : " bad"}">${r.ok}/${r.of} passed</span></div>${r.checks.map((c) => `<div class="ck ${c.ok ? "ok" : c.soft ? "soft" : "no"}"><i aria-hidden="true">${c.ok ? "✓" : c.soft ? "!" : "✕"}</i><b>${esc(c.check)}</b><span>${esc(c.detail)}</span></div>`).join("")}</div>`;
 // The three ways to hand work in. Each one ends as one file, so the same hash, stake and upload apply.
 const chooser = (mode) => `<div class="ways"><button class="chip on" type="button" data-way="file">A file</button><button class="chip" type="button" data-way="code">Paste code</button><button class="chip" type="button" data-way="link">A link</button></div>
-  <div data-pane="file"><label class="drop"><input type="file" accept="${ACCEPT}" data-mode="${mode}"><span>Choose your file</span><small class="note">zip, code, data, simulation file, image or PDF, up to 48 MB</small></label></div>
+  <div data-pane="file"><label class="drop"><input type="file" ${PHONE ? "" : `accept="${ACCEPT}"`} data-mode="${mode}"><span>Choose your file</span><small class="note">zip, code, data, simulation file, image or PDF, up to 48 MB</small></label></div>
   <div data-pane="code" class="f" hidden><label>File name<input name="codeName" value="solution.py" maxlength="80" autocomplete="off" spellcheck="false"></label><label>Your code<textarea name="code" class="mono" spellcheck="false" placeholder="Paste your code here"></textarea></label><button class="btn line" type="button" data-act="use-code" data-mode="${mode}">Check it</button></div>
   <div data-pane="link" class="f" hidden><label>Link to your work<input name="link" type="url" inputmode="url" placeholder="https://github.com/you/your-repo" autocomplete="off" spellcheck="false"><small>A public GitHub repository, or any https link the reviewer can open.</small></label><button class="btn line" type="button" data-act="use-link" data-mode="${mode}">Check it</button></div>
   <p class="note" id="sendstate" aria-live="polite"></p>`;
@@ -430,8 +445,9 @@ async function postView(page) {
     $("#stake", page).textContent = reward > 0 ? sol(Math.min(0.05, Math.max(0.002, reward * 0.05))) : "–";
     clearTimeout(timer);
     timer = setTimeout(async () => {
-      if (!(reward >= 0.01 && reward <= 50)) { $("#buys", page).innerHTML = "&nbsp;"; return; }
-      try { const q = await api("GET", `/quote?stock=${val("stock")}&sol=${reward}`); $("#buys", page).textContent = `One approved submission buys ≈ ${num(q.out, 6)} ${q.stock} on Raydium at this minute.`; } catch { $("#buys", page).innerHTML = "&nbsp;"; }
+      const buys = $("#buys", page); if (!buys) return;   // the view was left before the quote was asked
+      if (!(reward >= 0.01 && reward <= 50)) { buys.innerHTML = "&nbsp;"; return; }
+      try { const q = await api("GET", `/quote?stock=${val("stock")}&sol=${reward}`); buys.textContent = `One approved submission buys ≈ ${num(q.out, 6)} ${q.stock} on Raydium at this minute.`; } catch { buys.innerHTML = "&nbsp;"; }
     }, 450);
   };
   form.oninput = recompute; recompute();

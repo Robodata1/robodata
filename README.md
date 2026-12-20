@@ -53,6 +53,14 @@ transaction, and it signs a short text before the upload. Every tool goes throug
 the public routes, so the same checks and the same limits apply. Through a tool call the work is text
 of up to 400,000 bytes, or a link.
 
+## On a phone
+
+The site works in Safari on iPhone and iPad and in Chrome on Android. A phone's own browser has no
+wallet, so Connect wallet offers to open the same page inside Phantom, Solflare or Backpack (their
+browse links), or gives the link to paste in another wallet's browser. Signing then happens in the
+wallet app, through the Wallet Standard as on a computer. Fields are 16 px so iOS does not zoom, the
+layout keeps clear of the notch and the home bar, and the site can be added to the home screen.
+
 ## Stocks
 
 Rewards are paid in xStocks (Token-2022): NVDAx, TSLAx, AAPLx, MSFTx, METAx. Their issuer can

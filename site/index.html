@@ -2,11 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <title>Robodata · The robot training data market on Solana</title>
 <meta name="description" content="Robot teams lock a reward in SOL. When your work is approved, the reward is swapped on Raydium into tokenized stock and lands in your wallet.">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="assets/logo.png">
+<link rel="apple-touch-icon" href="assets/logo.png">
+<link rel="manifest" href="assets/app.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Robodata">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
@@ -109,7 +116,8 @@
       <details><summary>What exactly do I receive?</summary><p>A tokenized stock (an xStock) in your Solana wallet, bought on Raydium with the reward at the moment of approval. The amount depends on the price in that minute; the payout is refused if the price moves more than 1% while it is being signed. The issuer of these tokens can freeze an account or pause transfers, and who may hold them depends on where you live: read the issuer’s terms. Each stock’s controls are read from the chain in the section above.</p></details>
       <details><summary>What happens to my stake?</summary><p>It waits in an account that belongs to your submission. Approved or handed back: it returns to your wallet. Rejected: it goes to the team that posted the task. The stake is 5% of the reward, at least 0.002 SOL and at most 0.05 SOL.</p></details>
       <details><summary>What does a submission need?</summary><p>Work made by you on a computer, handed in as a file (zip, code, data, simulation file, image or PDF, up to 48 MB), as code you paste, or as a link to a public GitHub repository. It has to pass the automatic checks and do what the task asks. One submission per wallet per task. The same file cannot be sent twice.</p></details>
-      <details><summary>Which wallets work?</summary><p>Any Solana wallet that speaks the Wallet Standard: Phantom, Solflare, Backpack, Jupiter and others. On a phone, open this site in your wallet’s own browser.</p></details>
+      <details><summary>Which wallets work?</summary><p>Any Solana wallet that speaks the Wallet Standard: Phantom, Solflare, Backpack, Jupiter and others. On an iPhone or an Android phone, tap Connect wallet in Safari or Chrome: the site offers to open itself inside Phantom, Solflare or Backpack, or gives you the link to paste in another wallet’s browser.</p></details>
+      <details><summary>Does it work on a phone?</summary><p>Yes, on iPhone, iPad and Android. Reading tasks, checking prices and trying the MCP server work in Safari and Chrome as they are. Connecting and signing happen inside your wallet app, because a phone’s own browser has no wallet. You can add the site to your home screen.</p></details>
       <details><summary>Does it cost anything?</summary><p>The market takes no fee. A payout keeps 0.000012 SOL of the reward for the network fee, and the first time you are paid in a stock, the small rent of your token account for it.</p></details>
     </div>
   </section>
@@ -126,6 +134,7 @@
 
 <nav class="tabs" aria-label="Sections"><a href="#/tasks" data-nav="tasks">Tasks</a><a href="#/earnings" data-nav="earnings">Earnings</a><a href="#/post" data-nav="post">Companies</a><a href="#/docs" data-nav="docs">Docs</a><a href="#/mcp" data-nav="mcp">MCP</a></nav>
 
+<dialog class="pick" id="open-in" aria-labelledby="open-in-title"><form method="dialog"><h3 id="open-in-title">Open Robodata in your wallet</h3><p class="note" style="margin:0 0 6px">This browser has no Solana wallet. Open this page inside your wallet app to connect and sign.</p><div id="open-in-list"></div><button class="w" type="button" id="open-in-copy"><span class="g" aria-hidden="true">⧉</span>Copy the link</button><p class="note" style="margin:2px 0 6px">Jupiter and other wallets: open the wallet’s browser and paste the link.</p><button class="btn line" value="cancel">Close</button></form></dialog>
 <dialog class="pick" id="pick"><form method="dialog"><h3>Connect a wallet</h3><div id="pick-list"></div><button class="btn line" value="cancel">Cancel</button></form></dialog>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 

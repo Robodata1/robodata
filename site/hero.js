@@ -130,6 +130,8 @@ async function start() {
   addEventListener("pointermove", point, { passive: true });
   addEventListener("pointerdown", point, { passive: true });
   document.addEventListener("pointerleave", () => { target.on = 0; });
+  // a finger does not hover: when it lifts, or when the page starts to scroll under it, the dots come back
+  for (const end of ["pointerup", "pointercancel"]) addEventListener(end, (e) => { if (e.pointerType !== "mouse") target.on = 0; }, { passive: true });
 
   const t0 = performance.now();
   let running = false, visible = true, last = 0;
