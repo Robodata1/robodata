@@ -378,3 +378,24 @@ test("the contributor chooses the stock of the payout, and the choice is written
   const plain = await w.stakeSubmission(task, second, other);
   assert.equal(plain.stock, "NVDAx");
 });
+
+test("a submission left waiting when the task fills up can still be handed back", async () => {
+  const w = world(), task = await w.openTask({ places: 1 }), first = w.submissionFile(), second = w.submissionFile(), late = Keypair.generate();
+  const a = await w.stakeSubmission(task, w.maker, first), b = await w.stakeSubmission(task, late, second);
+  await w.upload(a, w.maker, first); await w.upload(b, late, second);
+  await w.decide(a, "pay");
+  const filled = (await w.call("GET", `/v1/tasks/${task.id}`)).body.task;
+  assert.equal(filled.status, "closed");
+  assert.equal(filled.places.waiting, 1);
+  // the one that was not paid is still in the reviewer's queue, and it cannot be paid any more
+  const queue = (await w.call("GET", "/v1/review")).body;
+  assert.deepEqual(queue.submissions.map((c) => c.id), [b.id]);
+  assert.equal((await w.call("POST", `/v1/review/submissions/${b.id}/pay`, { headers: signIn(w.reviewer) })).status, 409);
+  const before = await w.sol.balance(b.stake.account);
+  assert.equal(before, task.stake.lamports);
+  const { after } = await w.decide(b, "return");
+  assert.equal(after.submission.status, "returned");
+  assert.equal(await w.sol.balance(b.stake.account), 0);
+  assert.equal((await w.call("GET", "/v1/review")).body.submissions.length, 0);
+  assert.equal((await w.call("GET", `/v1/tasks/${task.id}`)).body.task.places.waiting, 0);
+});
