@@ -1,0 +1,73 @@
+# Robodata
+
+A market for robot training data on Solana. A robot team locks a reward in SOL for a task done on a
+computer ("build a kitchen scene for a robot arm simulator"). A person builds it, with any tool, hands
+in one file and stakes a little SOL on it.
+A reviewer approves, rejects or hands the submission back. On approval, one transaction takes the reward
+out of the task's account, swaps it on Raydium into a tokenized stock, sends the stock to the
+person who sent the submission, and returns the stake.
+
+## The server holds no key
+
+Every task and every stake has an account of its own on Solana. Its address is derived from the
+reviewer's public key and the id, by the System Program's "create with seed" rule:
+
+    address = sha256(reviewer key ‖ "task:<id>" or "submission:<id>" ‖ System Program id)
+
+Anyone can recompute it. Only a transaction signed by the reviewer wallet can move what such an
+account holds. The server builds unsigned transactions and simulates them; wallets sign in the
+browser; the server relays what it is handed and advances a record only when Solana shows the
+matching memo.
+
+| Memo                          | Signed by       | What the transaction does                                        |
+|-------------------------------|-----------------|------------------------------------------------------------------|
+| `robodata:task:<task>`           | the poster      | locks reward × submissions in the task account                         |
+| `robodata:submission:<submission>:<sha256>`  | the contributor | stakes on the submission and writes the file's hash                    |
+| `robodata:paid:<submission>`           | the reviewer    | reward out, Raydium swap, stock to the contributor, stake back   |
+| `robodata:rejected:<submission>`       | the reviewer    | stake to the poster                                              |
+| `robodata:returned:<submission>`       | the reviewer    | stake back, submission not judged                                      |
+| `robodata:refund:<task>`         | the reviewer    | what is left in the task account back to the poster              |
+
+What this means: the reviewer wallet is trusted. It decides which submissions are paid, and it could move
+a task's reward elsewhere. There is no on-chain program and no audit. Every movement is public and
+carries its memo.
+
+## Stocks
+
+Rewards are paid in xStocks (Token-2022): NVDAx, TSLAx, AAPLx, MSFTx, METAx. Their issuer can
+freeze an account, pause transfers and move balances; `GET /v1/stocks/<symbol>` reads those powers
+from the token's own account.
+
+## Run it
+
+    npm install
+    npm test                         # 17 tests, no network
+    node scripts/check-mainnet.mjs   # builds and simulates every transaction on mainnet, sends nothing
+    npm run dev                      # http://localhost:8813, settles in a ledger in memory
+
+Real settlement needs one thing, the reviewer wallet's public address:
+
+    REVIEWER=<address> node lib/serve.mjs
+
+`node scripts/check-live.mjs <address of a running copy>` checks it from outside.
+
+## Rules
+
+Reward 0.01 to 50 SOL per submission, up to 200 submissions per task. Stake: 5% of the reward, between 0.002
+and 0.05 SOL. A submission is one file, 200 bytes to 48 MB, of a listed type (archive, data, code, simulation
+file, image, PDF; the list is in `lib/config.mjs` and in `GET /v1/health`). Pages
+and programs a browser or a system would run by themselves are refused, and so is video. A submission can also be a link (a public GitHub repository, or any plain https address): it is kept
+as a one-line file, so its SHA-256 is staked and checked like any other.
+
+Automatic checks (`lib/inspect.mjs`, the same file in the browser and on the server) run before the
+stake and again when the upload is sealed: the file opens and parses (JSON, JSON lines, CSV, markup,
+zip, PDF, image, glTF), a GitHub repository exists, is public and is not empty. They say whether the
+work is what it claims to be, not whether it answers the task: that stays the reviewer's decision.
+
+One live submission per wallet
+per task, the same file never twice. The poster and the reviewer cannot send submissions.
+
+## Not there
+
+No on-chain program, no audit, one reviewer wallet. Submissions are judged by a person, not by a model.
+Nothing checks that a submission was made by the wallet that staked on it.

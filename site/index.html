@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robodata · The robot training data market on Solana</title>
+<meta name="description" content="Robot teams lock a reward in SOL. When your work is approved, the reward is swapped on Raydium into tokenized stock and lands in your wallet.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#view">Skip to content</a>
+
+<header class="bar" id="bar">
+  <a class="brand" href="#/" aria-label="Robodata, home"><span data-name>robodata</span></a>
+  <nav class="links" aria-label="Sections">
+    <a href="#/tasks" data-nav="tasks">Tasks</a>
+    <a href="#/earnings" data-nav="earnings">Earnings</a>
+    <a href="#/post" data-nav="post">Companies</a>
+    <a href="#/review" data-nav="review">Review</a>
+    <a href="#/docs" data-nav="docs">Docs</a>
+  </nav>
+  <div class="right">
+    <a class="icon" id="x-link" aria-label="X" rel="noopener" target="_blank"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="currentColor" d="M18.2 2.5h3.3l-7.2 8.2 8.5 11.3h-6.7l-5.2-6.8-6 6.8H1.6l7.7-8.8L1.2 2.5h6.8l4.7 6.3zm-1.2 17.5h1.8L7 4.4H5.1z"/></svg></a>
+    <a class="icon" id="gh-link" aria-label="Source code" rel="noopener" target="_blank"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    <button class="btn wallet" id="wallet" type="button">Connect wallet</button>
+  </div>
+</header>
+
+<main id="view" tabindex="-1">
+
+<!-- ================= home ================= -->
+<div data-view="home">
+  <section class="hero">
+    <h1>The robot training data market <b>on Solana.</b></h1>
+    <p class="lead">Robot teams lock a reward in SOL. When your work is approved, the reward is swapped on Raydium into tokenized stock and lands in your wallet.</p>
+    <div class="cta"><a class="btn fill" href="#/tasks">Browse tasks</a><a class="btn line" href="#/post">Post a task</a></div>
+    <div class="stage"><canvas id="hands" aria-label="A human hand and a robot gripper, drawn in dots, about to touch" role="img"></canvas></div>
+    <div class="stats" id="stats" aria-live="polite">
+      <span><b data-stat="open">–</b>open tasks</span>
+      <span><b data-stat="approved">–</b>submissions approved</span>
+      <span><b data-stat="paid">–</b>paid out in stock</span>
+      <span><b data-stat="stocks">NVDAx · TSLAx · AAPLx · MSFTx · METAx</b>payout tokens</span>
+    </div>
+  </section>
+
+  <section class="band" id="how">
+    <div class="head"><h2>One task, four steps</h2><p>Every step is a transaction you can open on a Solana explorer.</p></div>
+    <ol class="steps">
+      <li><i>01</i><h3>A robot team posts a task</h3><p>“Build a kitchen scene for a robot arm simulator.” They pick a stock and lock the whole reward, in SOL, in an account that belongs to that task alone.</p></li>
+      <li><i>02</i><h3>You build it and send it</h3><p>You do the work with Claude or any tool you like, then hand it in: a file, code you paste, or a link to your GitHub repository, with a small stake on it. Its SHA-256 is written in that same transaction, then the upload is checked against it.</p></li>
+      <li><i>03</i><h3>It is checked</h3><p>Automatic checks run first: the file opens and parses, the repository exists and is public. Then the reviewer approves, rejects or hands back. Each decision is a transaction signed by the reviewer wallet. The server holds no key.</p></li>
+      <li><i>04</i><h3>The reward becomes stock</h3><p>On approval, one transaction takes the reward out of the task account, swaps it on Raydium, sends the stock to your wallet and returns your stake.</p></li>
+    </ol>
+  </section>
+
+  <section class="band" id="open">
+    <div class="head"><h2>Open tasks</h2><a class="more" href="#/tasks">All tasks</a></div>
+    <div class="cards" id="home-tasks"></div>
+  </section>
+
+  <section class="band" id="stocks">
+    <div class="head"><h2>Paid in tokenized stock</h2><p>What 0.1 SOL buys on Raydium at this minute. Rewards are swapped at the moment a submission is approved.</p></div>
+    <div class="quotes" id="quotes"></div>
+    <div class="issuer" id="issuer" hidden></div>
+  </section>
+
+  <section class="band split" id="teams">
+    <div>
+      <h2>For robot teams</h2>
+      <p class="p">Write what you need built, which file to hand in and how many you want. The reward stays in the task’s account until a submission is approved or you close the task and take the rest back.</p>
+      <ul class="ticks">
+        <li>Approved submissions come with their SHA-256, their file name, the result of the automatic checks, the wallet that sent them and the payout transaction.</li>
+        <li>Export the list as JSON or CSV. The files open for the wallet that posted the task.</li>
+        <li>A rejected submission costs its author the stake, which goes to you.</li>
+      </ul>
+      <a class="btn fill" href="#/post">Post a task</a>
+    </div>
+    <pre class="code" id="export-sample" aria-label="Export sample"></pre>
+  </section>
+
+  <section class="band" id="checks">
+    <div class="head"><h2>Check it yourself</h2><p>Read again from the API and from Solana each time this page opens.</p></div>
+    <div class="rows" id="check-rows"></div>
+  </section>
+
+  <section class="band" id="faq">
+    <div class="head"><h2>Questions</h2></div>
+    <div class="faq">
+      <details><summary>Who decides if a submission is good?</summary><p>One reviewer wallet, whose address is public and shown above. Automatic checks say whether the work opens and holds what it claims; the reviewer then checks it against the task’s instructions. Paying, rejecting, handing back and refunding are all transactions signed by that wallet, and nothing else can move a task’s account.</p></details>
+      <details><summary>So who do I have to trust?</summary><p>The reviewer wallet. The server holds no key and cannot move anything, but the reviewer can pay, reject or refund any task. There is no program on chain that judges submissions. It has not been audited.</p></details>
+      <details><summary>What exactly do I receive?</summary><p>A tokenized stock (an xStock) in your Solana wallet, bought on Raydium with the reward at the moment of approval. The amount depends on the price in that minute; the payout is refused if the price moves more than 1% while it is being signed. The issuer of these tokens can freeze an account or pause transfers, and who may hold them depends on where you live: read the issuer’s terms. Each stock’s controls are read from the chain in the section above.</p></details>
+      <details><summary>What happens to my stake?</summary><p>It waits in an account that belongs to your submission. Approved or handed back: it returns to your wallet. Rejected: it goes to the team that posted the task. The stake is 5% of the reward, at least 0.002 SOL and at most 0.05 SOL.</p></details>
+      <details><summary>What does a submission need?</summary><p>Work made by you on a computer, handed in as a file (zip, code, data, simulation file, image or PDF, up to 48 MB), as code you paste, or as a link to a public GitHub repository. It has to pass the automatic checks and do what the task asks. One submission per wallet per task. The same file cannot be sent twice.</p></details>
+      <details><summary>Which wallets work?</summary><p>Any Solana wallet that speaks the Wallet Standard: Phantom, Solflare, Backpack, Jupiter and others. On a phone, open this site in your wallet’s own browser.</p></details>
+      <details><summary>Does it cost anything?</summary><p>The market takes no fee. A payout keeps 0.000012 SOL of the reward for the network fee, and the first time you are paid in a stock, the small rent of your token account for it.</p></details>
+    </div>
+  </section>
+</div>
+
+<!-- ================= other views are drawn by app.js ================= -->
+<div data-view="page" id="page" hidden></div>
+</main>
+
+<footer class="foot">
+  <a class="brand" href="#/"><img src="assets/logo.png" alt="" width="28" height="28"><span data-name>robodata</span></a>
+  <nav aria-label="Footer"><a href="#/tasks">Tasks</a><a href="#/post">Companies</a><a href="#/review">Review</a><a href="#/docs">Docs</a><a id="x-foot" rel="noopener" target="_blank">X</a><a id="gh-foot" rel="noopener" target="_blank">Source</a></nav>
+</footer>
+
+<nav class="tabs" aria-label="Sections"><a href="#/tasks" data-nav="tasks">Tasks</a><a href="#/earnings" data-nav="earnings">Earnings</a><a href="#/post" data-nav="post">Companies</a><a href="#/docs" data-nav="docs">Docs</a></nav>
+
+<dialog class="pick" id="pick"><form method="dialog"><h3>Connect a wallet</h3><div id="pick-list"></div><button class="btn line" value="cancel">Cancel</button></form></dialog>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script type="module" src="hero.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
