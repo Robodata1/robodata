@@ -24,6 +24,8 @@ h1,h2,h3,p{margin:0}
 .links a{padding:10px 2px;transition:color .15s}.links a:hover,.links a.on{color:var(--ink)}
 .right{display:flex;align-items:center;gap:8px;margin-left:auto}
 .links + .right{margin-left:0}
+.ca{display:inline-flex;align-items:center;gap:9px;min-height:40px;padding:0 13px 0 5px;margin-right:4px;border:1px solid var(--line2);border-radius:999px;background:none;color:var(--ink);font-size:14px;cursor:pointer;transition:border-color .15s}
+.ca:hover{border-color:var(--sky)}.ca b{padding:5px 10px;border-radius:999px;background:var(--blue);color:#fff;font-weight:500;font-size:12px;letter-spacing:.05em;line-height:1}.ca svg{color:var(--dim)}
 .icon{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--ink);transition:background .15s}
 .icon:hover{background:#141414}.icon:not([href]){opacity:.55}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 24px;border-radius:999px;border:1px solid transparent;font-weight:500;font-size:15px;letter-spacing:-.01em;cursor:pointer;background:none;transition:background .15s,border-color .15s,transform .1s;white-space:nowrap}
@@ -172,6 +174,7 @@ form.f{display:grid;gap:16px}
 }
 @media (max-width:620px){
   body{font-size:16px}
+  .ca{padding:0 5px;margin-right:0}.ca span,.ca svg{display:none}.bar.has-ca #gh-link{display:none}
   .bar{gap:6px;padding:10px 14px}.brand{font-size:19px}.btn.wallet{padding:0 14px}.right{gap:2px}
   .hero{min-height:0;padding-top:22px}.stage{min-height:0;margin:26px auto}
   #hands{width:210%;max-width:none;margin-inline:0;margin-block:0}

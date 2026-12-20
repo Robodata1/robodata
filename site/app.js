@@ -539,10 +539,17 @@ async function docsView(page) {
 }
 
 // ---------------------------------------------------------------- router
-const LINKS = { x: "", github: "", source: "" };
+const LINKS = { x: "", github: "", source: "", ca: "" };
 function paintName() { if (health) $$("[data-name]").forEach((el) => { el.textContent = health.name.toLowerCase(); }); }
 function paintLinks() {
   for (const [id, url] of [["x-link", LINKS.x], ["x-foot", LINKS.x], ["gh-link", LINKS.github || LINKS.source], ["gh-foot", LINKS.github || LINKS.source]]) { const a = $("#" + id); if (url) a.href = url; else a.removeAttribute("href"); }
+  // The token's contract address, when there is one: shown short, copied whole.
+  const ca = $("#ca"), has = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(LINKS.ca || "");
+  ca.hidden = !has; $("#bar").classList.toggle("has-ca", has);
+  if (has) {
+    $("span", ca).textContent = short(LINKS.ca); ca.title = LINKS.ca; ca.setAttribute("aria-label", "Copy the contract address " + LINKS.ca);
+    ca.onclick = async () => { try { await navigator.clipboard.writeText(LINKS.ca); toast("Contract address copied."); } catch { toast(esc(LINKS.ca)); } };
+  }
 }
 async function route() {
   const [name, arg] = location.hash.replace(/^#\/?/, "").split("/");
