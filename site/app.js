@@ -334,7 +334,7 @@ async function taskView(page, id) {
     if (isPoster) return `<p class="p">This is your task. The wallet that posted a task cannot send submissions to it.</p>`;
     if (t.places.left <= 0) return `<p class="p">Every paid place is taken.</p>`;
     return `<p class="p">Build it with Claude or any tool you like, then hand it in: a file, code you paste here, or a link to your GitHub repository. One submission per wallet on a task.</p>${chooser("pick")}
-      <fieldset class="stockpick" id="stockpick"><legend>Get paid in</legend>${STOCKS_OF(t).map((s) => `<label><input type="radio" name="stock" value="${esc(s)}"${s === chosen ? " checked" : ""}><span><b>${esc(s)}</b><em data-buys="${esc(s)}">&nbsp;</em></span></label>`).join("")}</fieldset>
+      <fieldset class="stockpick" id="stockpick"><legend>Get paid in</legend><div class="tiles">${STOCKS_OF(t).map((s) => `<label><input type="radio" name="stock" value="${esc(s)}"${s === chosen ? " checked" : ""}><span><b>${esc(s)}</b><em data-buys="${esc(s)}">&nbsp;</em></span></label>`).join("")}</div></fieldset>
       <div id="picked" hidden></div><div class="prog"><i></i></div>
       <p class="note">You stake ${sol(t.stake.sol)}. Approved or handed back, it returns to you. Rejected, it goes to the poster.</p>`;
   };

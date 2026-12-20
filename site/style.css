@@ -201,9 +201,11 @@ a,button,label,summary,select{-webkit-tap-highlight-color:transparent;touch-acti
 
 /* handing work in: three ways, and the report of the automatic checks */
 .ways{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 14px}
-.stockpick{border:0;padding:0;margin:18px 0 0;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.stockpick{border:0;padding:0;margin:18px 0 0;min-width:0}
+.stockpick .tiles{display:flex;flex-wrap:wrap;gap:8px}
 .stockpick legend{padding:0;margin-bottom:10px;font-size:13px;color:var(--mut)}
-.stockpick label{position:relative;display:block;cursor:pointer}
+.stockpick label{position:relative;display:block;cursor:pointer;flex:1 1 30%;min-width:0}
+@media (max-width:520px){.stockpick label{flex-basis:40%}}
 .stockpick input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .stockpick span{display:flex;flex-direction:column;justify-content:center;gap:3px;min-height:54px;padding:8px 12px;border-radius:12px;border:1px solid var(--line2);transition:border-color .15s,background .15s}
 .stockpick b{font-weight:500;font-size:14px;color:var(--ink)}
