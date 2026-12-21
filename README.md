@@ -7,6 +7,9 @@ A reviewer approves, rejects or hands the submission back. On approval, one tran
 out of the task's account, swaps it on Raydium into a tokenized stock, sends the stock to the
 person who sent the submission, and returns the stake.
 
+Latest: the Robot viewer, a URDF file drawn in dots with a slider per joint. Every update is in
+[CHANGELOG.md](CHANGELOG.md).
+
 ## The server holds no key
 
 Every task and every stake has an account of its own on Solana. Its address is derived from the
