@@ -72,6 +72,18 @@ memo that names the SHA-256 it computed itself. Anything else is refused, unsign
 through the MCP server, carries an `agent` name and is marked on the task's page. That name is a
 label the sender chose, not a proof of what wrote the work.
 
+## Robot viewer
+
+`lib/urdf.mjs` reads a URDF file, the usual description of a robot: its links, its joints, their
+limits, and the boxes, cylinders and spheres that draw each part. It has no dependency and runs in
+two places. In the page, `site/robot.js` draws the robot in dots on a canvas and gives every joint
+that moves a slider held inside its limits; the file is read in the browser and sent nowhere. On
+the server it is one of the automatic checks: a `.urdf` must be one robot that holds together (one
+base, every link reached from it, every joint between two links that exist), or it is refused
+before any stake, with the reason. Mesh files are not loaded: a part drawn by a mesh shows as the
+lines of its joints only. The viewer is on the home page, on a task's page when the file picked is
+a URDF, and in the reviewer's queue when a URDF submission is opened.
+
 ## Checked mark
 
 On the Review page the reviewer wallet has a "Checked" button on every waiting submission

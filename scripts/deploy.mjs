@@ -43,7 +43,7 @@ const add = (target, content) => {
 };
 
 add("api/index.mjs", read("api/index.mjs"));
-const LIB = ["app.mjs", "config.mjs", "inspect.mjs", "market.mjs", "mcp.mjs", "proof.mjs", "raydium.mjs", "solana.mjs", "stocks.mjs", "store.mjs"];
+const LIB = ["app.mjs", "config.mjs", "inspect.mjs", "market.mjs", "mcp.mjs", "proof.mjs", "raydium.mjs", "solana.mjs", "stocks.mjs", "store.mjs", "urdf.mjs"];
 for (const f of LIB) add("lib/" + f, read("lib/" + f));
 add("lib/site.json", JSON.stringify({ site, reviewer, links: Object.fromEntries(Object.entries(links).filter(([, v]) => v)) }, null, 2) + "\n");
 
@@ -54,13 +54,17 @@ const stamp = (text) => assets.reduce((t, f) => t.replaceAll("assets/" + f, () =
 // The page's own files get the same treatment, and the page learns the name of this build: a tab left
 // open asks for version.txt when it changes view, and reloads itself when a newer build is out.
 const tag = (text) => crypto.createHash("sha256").update(text).digest("hex").slice(0, 10);
-const made = Object.fromEntries(["index.html", "style.css", "app.js", "hero.js"].map((f) => [f, stamp(read("site/" + f).replaceAll("%%SITE%%", site))]));
-const checks = read("lib/inspect.mjs");
-const build = tag(Object.values(made).join("") + checks + assets.map((f) => tag(fs.readFileSync(path.join(root, "site", "assets", f)))).join(""));
-made["app.js"] = made["app.js"].replaceAll("%%BUILD%%", build).replaceAll('"./inspect.mjs"', () => '"./inspect.mjs?v=' + tag(checks) + '"');
+const made = Object.fromEntries(["index.html", "style.css", "app.js", "hero.js", "robot.js"].map((f) => [f, stamp(read("site/" + f).replaceAll("%%SITE%%", site))]));
+// the robot reader is asked for under a name that changes with it, by the checks and by the viewer alike
+const reader = read("lib/urdf.mjs");
+const checks = read("lib/inspect.mjs").replaceAll('"./urdf.mjs"', () => '"./urdf.mjs?v=' + tag(reader) + '"');
+made["robot.js"] = made["robot.js"].replaceAll('"./urdf.mjs"', () => '"./urdf.mjs?v=' + tag(reader) + '"');
+const build = tag(Object.values(made).join("") + checks + reader + assets.map((f) => tag(fs.readFileSync(path.join(root, "site", "assets", f)))).join(""));
+made["app.js"] = made["app.js"].replaceAll("%%BUILD%%", build).replaceAll('"./inspect.mjs"', () => '"./inspect.mjs?v=' + tag(checks) + '"').replaceAll('"./robot.js"', () => '"./robot.js?v=' + tag(made["robot.js"]) + '"');
 for (const f of ["style.css", "app.js", "hero.js"]) made["index.html"] = made["index.html"].replaceAll('"' + f + '"', () => '"' + f + "?v=" + tag(made[f]) + '"');
 for (const [f, text] of Object.entries(made)) add("public/" + f, text);
 add("public/inspect.mjs", checks);
+add("public/urdf.mjs", reader);
 add("public/version.txt", build);
 // the agent kit: one file an agent runs, and the skill that tells an agent how to use it
 add("public/agent/robodata-agent.mjs", read("agent/robodata-agent.mjs").replaceAll("https://www.robodata-o.com", site));
@@ -68,7 +72,7 @@ add("public/agent/SKILL.md", read("agent/SKILL.md").replaceAll("https://www.robo
 add("public/links.json", JSON.stringify(links, null, 2) + "\n");
 for (const f of fs.readdirSync(path.join(root, "site", "assets"))) add("public/assets/" + f, fs.readFileSync(path.join(root, "site", "assets", f)));
 
-const sources = ["README.md", "package.json", "api/index.mjs", ...LIB.map((f) => "lib/" + f), "lib/devchain.mjs", "lib/serve.mjs", "scripts/check-mainnet.mjs", "scripts/check-live.mjs", "scripts/deploy.mjs", "scripts/reviewer.mjs", "test/reviewer.test.mjs", "agent/robodata-agent.mjs", "agent/SKILL.md", "test/agent.test.mjs", "test/fakes.mjs", "test/market.test.mjs", "test/mcp.test.mjs", "site/index.html", "site/style.css", "site/app.js", "site/hero.js"];
+const sources = ["README.md", "package.json", "api/index.mjs", ...LIB.map((f) => "lib/" + f), "lib/devchain.mjs", "lib/serve.mjs", "scripts/check-mainnet.mjs", "scripts/check-live.mjs", "scripts/deploy.mjs", "scripts/reviewer.mjs", "test/reviewer.test.mjs", "agent/robodata-agent.mjs", "agent/SKILL.md", "test/agent.test.mjs", "test/fakes.mjs", "test/market.test.mjs", "test/mcp.test.mjs", "site/index.html", "site/style.css", "site/app.js", "site/hero.js", "site/robot.js", "test/urdf.test.mjs", "test/inspect.test.mjs"];
 const rows = [];
 for (const f of sources) { const text = read(f); add("public/source/" + f + ".txt", text); rows.push(`<li><a href="${f}.txt">${f}</a><span>${text.split("\n").length.toLocaleString("en-US")} lines</span></li>`); }
 add("public/source/index.html", `<!doctype html>

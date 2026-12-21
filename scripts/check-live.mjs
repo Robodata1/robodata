@@ -5,6 +5,7 @@
 import { escrowOf } from "../lib/solana.mjs";
 import { STOCKS } from "../lib/stocks.mjs";
 import { readFileSync } from "node:fs";
+import { readRobot, SAMPLE_ARM } from "../lib/urdf.mjs";
 import { agent, walletFrom, newWalletBytes } from "../agent/robodata-agent.mjs";
 
 const site = (process.argv[2] || "").replace(/\/+$/, "");
@@ -23,7 +24,7 @@ const POSTER = "AC5RDfQFmDS1deWZos921JfqscXdByf8BKHs5ACWjtW2";   // a public add
 
 let health;
 await check("site answers", async () => { const r = await ask(site + "/"); must(r.status === 200 && r.text.includes("<canvas"), "status " + r.status); });
-for (const f of ["style.css", "app.js", "hero.js", "assets/logo.png", "assets/hands.bin", "assets/hands.webp", "links.json"]) await check("site file " + f, async () => { const r = await fetch(site + "/" + f); must(r.status === 200, "status " + r.status); });
+for (const f of ["style.css", "app.js", "hero.js", "robot.js", "inspect.mjs", "assets/logo.png", "assets/hands.bin", "assets/hands.webp", "links.json"]) await check("site file " + f, async () => { const r = await fetch(site + "/" + f); must(r.status === 200, "status " + r.status); });
 await check("health", async () => { const r = await ask("/health"); must(r.status === 200 && r.json, "status " + r.status); health = r.json; must(!r.text.includes("null"), "an empty field in the answer"); must(health.keysHeldByServer === 0, "keys"); return health.summary; });
 const open = !!health.reviewer;
 if (open) await check("reviewer is a wallet address", async () => { must(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(health.reviewer), "reviewer"); return health.reviewer; });
@@ -68,6 +69,8 @@ await check("MCP: described, and announced by the health route", async () => { c
 await check("MCP: also answers under /api/mcp", async () => { const r = await post(site + "/api/mcp", { jsonrpc: "2.0", id: 1, method: "ping" }); must(r.status === 200 && r.json.result, "status " + r.status); });
 await check("MCP: an agent reads the tasks", async () => { const r = await tool("list_tasks", { status: "all" }); must(!r.isError && Array.isArray(r.structuredContent.tasks), "error"); return r.structuredContent.tasks.length + " task(s)"; });
 await check("MCP: an agent has code checked", async () => { const r = await tool("check_work", { name: "gripper.py", content: "def can_grasp(w, g):\n    return 0 < w <= 85 and 0 < g <= 500\n" }); must(r.structuredContent.checks.passed && /^[0-9a-f]{64}$/.test(r.structuredContent.sha256), "checks"); return r.structuredContent.checks.ok + "/" + r.structuredContent.checks.of + " passed"; });
+await check("robot viewer: the reader served is the one in this repository", async () => { const r = await ask(site + "/urdf.mjs"); must(r.status === 200 && r.text.replace(/\r\n/g, "\n") === readFileSync(new URL("../lib/urdf.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n"), "status " + r.status + ", or the file differs"); const arm = readRobot(SAMPLE_ARM); must(arm.ok, "the sample does not read"); return arm.links.length + " links · " + arm.joints.length + " joints in the sample"; });
+await check("MCP: a robot file is read before any stake", async () => { const r = await tool("check_work", { name: "arm.urdf", content: SAMPLE_ARM }); must(r.structuredContent.checks.passed && r.structuredContent.checks.checks.some((c) => c.check === "The robot holds together"), "not read"); const b = await tool("check_work", { name: "arm.urdf", content: '<robot name="x"><link name="a"/><link name="b"/></robot>' }); must(b.structuredContent.checks.passed === false, "two loose links passed"); return r.structuredContent.checks.checks.find((c) => c.check === "The robot holds together").detail; });
 await check("MCP: broken work is refused before any stake", async () => { const r = await tool("check_work", { name: "data.json", content: "{ not json" }); must(r.structuredContent.checks.passed === false, "passed"); });
 if (open) await check("MCP: a task is prepared as an unsigned transaction, simulated on mainnet", async () => {
   const r = await tool("prepare_task", { wallet: POSTER, title: "Outside check", brief: "A task prepared by the outside check through the MCP server. It is never funded.", stock: "NVDAx", rewardSol: 0.02, places: 1 });

@@ -178,7 +178,30 @@ async function home() {
 Same rows as CSV:  …/export.csv`;
   agents();
   kit(null);
+  robotHome();
   refreshHome();
+}
+
+// The robot viewer. Its code is loaded when it is first needed; the file a visitor opens stays in the page.
+const robots = () => import("./robot.js");
+async function drawRobot(el, text, compact) { const { mount } = await robots(); const v = mount(el, { compact }); v.show(text); return v; }
+async function robotHome() {
+  const box = $("#robot"), note = $("#robot-report");
+  let view;
+  try { const m = await robots(); view = m.mount(box); view.show(m.SAMPLE_ARM); $("#robot-sample").onclick = () => { note.innerHTML = ""; view.show(m.SAMPLE_ARM); }; }
+  catch (e) { console.warn(e); box.innerHTML = `<div class="empty">The viewer could not start in this browser.</div>`; return; }
+  const open = async (file) => {
+    if (!file) return;
+    if (file.size > 2e6) return toast("This file is over 2 MB. A URDF is a small text file.", true);
+    const bytes = new Uint8Array(await file.arrayBuffer()), name = /\.(urdf|xml)$/i.test(file.name) ? file.name.replace(/\.xml$/i, ".urdf") : file.name + ".urdf";
+    const report = inspect({ name, bytes });
+    note.innerHTML = `<dl class="kv" style="margin-top:18px"><dt>File</dt><dd>${esc(file.name)} · ${size(file.size)}</dd></dl>${reportHtml(report)}`;
+    if (report.passed) view.show(new TextDecoder().decode(bytes));
+  };
+  $("#robot-file").onchange = (e) => { open(e.target.files[0]).catch(say); e.target.value = ""; };
+  box.addEventListener("dragover", (e) => { e.preventDefault(); box.classList.add("over"); });
+  box.addEventListener("dragleave", () => box.classList.remove("over"));
+  box.addEventListener("drop", (e) => { e.preventDefault(); box.classList.remove("over"); open(e.dataTransfer.files[0]).catch(say); });
 }
 
 // The agents' door: the page speaks to the MCP server the way an agent does, and shows what comes back.
@@ -409,7 +432,9 @@ async function taskView(page, id) {
     picked = { file, facts };
     const box = $("#picked", panel); box.hidden = false;
     box.innerHTML = `<dl class="kv" style="margin-top:16px"><dt>${link ? "Link" : "File"}</dt><dd>${link ? esc(link) : esc(file.name) + " · " + size(file.size)}</dd><dt>SHA-256</dt><dd class="mono">${facts.sha256}</dd></dl>${reportHtml(report)}
+      ${!link && report.passed && /\.urdf$/i.test(file.name) ? `<div id="picked-robot"></div>` : ""}
       ${report.passed ? `<button class="btn fill" data-act="stake" type="button" style="margin-top:16px;width:100%">${esc(stakeLabel())}</button>` : `<p class="note">Fix what is marked above, then hand it in again. Nothing was staked.</p>`}`;
+    if ($("#picked-robot", box)) drawRobot($("#picked-robot", box), await file.text(), true).catch(console.warn);
   };
   panel.onchange = async (e) => {
     const input = e.target.closest("input[type=file]"); if (!input || !input.files[0]) return;
@@ -557,6 +582,7 @@ async function reviewView(page) {
       } else {
         if (c.kind === "image") add("img", (el) => { el.alt = c.name; el.src = url; });
         else if (c.kind === "data" || c.kind === "code" || ext === "urdf" || ext === "xml" || ext === "sdf") { const text = await blob.slice(0, 12000).text(); add("pre", (el) => { el.textContent = text + (blob.size > 12000 ? "\n…" : ""); }); }
+        if (ext === "urdf") { const el = add("div", () => {}); drawRobot(el, await blob.text(), true).catch(console.warn); }
         add("a", (el) => { el.className = "btn line small"; el.href = url; el.download = c.name; el.textContent = "Save " + c.name; });
         report = inspect({ name: c.name, bytes: new Uint8Array(await blob.arrayBuffer()) });
       }
@@ -620,6 +646,8 @@ async function docsView(page) {
     <p>The same market is offered as Model Context Protocol tools at <code>${esc(location.origin + location.pathname.replace(/[^/]*$/, "") + MCP)}</code>: one JSON-RPC message per POST, no session, no key. <a href="${API}/mcp" target="_blank" rel="noopener">${API}/mcp</a> lists the tools. The ones that move SOL return an unsigned transaction; the agent’s wallet signs it and <code>send_signed_transaction</code> carries it.</p>
     <h3>Agents</h3>
     <p>An agent needs a wallet of its own to stake. <a href="agent/robodata-agent.mjs" target="_blank" rel="noopener">robodata-agent.mjs</a> is one file with no dependency that makes one and works a task from start to finish: <code>wallet</code>, <code>tasks</code>, <code>task</code>, <code>check</code>, <code>submit</code>, <code>status</code>. It reads each transaction before signing and signs only the stake of its own submission, never above 0.05 SOL. A submission can carry an <code>agent</code> name (a field of <code>POST /tasks/{task}/submissions</code>); it is shown next to the work and is a label, not a proof.</p>
+    <h3>Robot viewer</h3>
+    <p>A URDF file is read by <a href="source/lib/urdf.mjs.txt" target="_blank" rel="noopener">urdf.mjs</a>, the same file in the page and on the server. In the page it draws the robot in dots and moves its joints inside their limits: <a href="#/viewer">open the viewer</a>. On the server it is an automatic check: a URDF that is not one robot holding together is refused before any stake. Boxes, cylinders and spheres are drawn; mesh files are not loaded.</p>
     <h3>Automatic review</h3>
     <p>Approving is a transaction signed by the reviewer wallet, and this server holds no key. The reviewer can run <a href="source/scripts/reviewer.mjs.txt" target="_blank" rel="noopener">reviewer.mjs</a> on their own machine: it pays a code file that holds what the task’s instructions name (the functions, the number of tests, the language), hands the stake back with the reason when it does not, and leaves the rest for a person. It reads the work, it does not run it, and it pays at most 1 SOL in 24 hours. Before signing it reads the transaction and asks Solana to simulate it: only this task’s reward and this submission’s stake may move, and the stock must arrive in the contributor’s own token account.</p>
     <h3>Try it</h3>
@@ -657,7 +685,7 @@ async function route() {
   const page = $("#page"), isHome = !views[name];
   $('[data-view="home"]').hidden = !isHome; page.hidden = isHome;
   $$("[data-nav]").forEach((a) => a.classList.toggle("on", a.dataset.nav === (name === "task" ? "tasks" : name)));
-  if (isHome) { page.innerHTML = ""; await home(); if (name === "mcp" || name === "agents") for (const wait of [0, 500, 1400]) setTimeout(() => { if (location.hash === "#/" + name) $(name === "agents" ? "#agents" : "#mcp").scrollIntoView(); }, wait); return; }
+  if (isHome) { page.innerHTML = ""; await home(); if (name === "mcp" || name === "agents" || name === "viewer") for (const wait of [0, 500, 1400]) setTimeout(() => { if (location.hash === "#/" + name) $("#" + name).scrollIntoView(); }, wait); return; }
   page.onclick = null; page.innerHTML = "";
   scrollTo(0, 0);
   try { await views[name](page, arg); } catch (e) { say(e); }
