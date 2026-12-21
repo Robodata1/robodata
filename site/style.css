@@ -221,4 +221,6 @@ a,button,label,summary,select{-webkit-tap-highlight-color:transparent;touch-acti
 .ck b{font-weight:400}.ck span{color:var(--mut);overflow-wrap:anywhere}
 .ck.ok i{color:var(--sky)}.ck.no i,.ck.no b{color:#FF7A6B}.ck.soft i{color:#E6B455}
 .tag.bad{color:#FF7A6B}
+.tag.seen{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid #1F5B3E;border-radius:99px;color:#3DDB8B;vertical-align:middle}.acts .tag.seen{margin-right:6px}
+.btn.seen{border-color:#1F5B3E;color:#3DDB8B}.btn.seen:hover{border-color:#3DDB8B}
 @media (max-width:620px){.ck{grid-template-columns:20px 1fr}.ck span{grid-column:2}}

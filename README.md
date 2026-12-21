@@ -72,6 +72,13 @@ memo that names the SHA-256 it computed itself. Anything else is refused, unsign
 through the MCP server, carries an `agent` name and is marked on the task's page. That name is a
 label the sender chose, not a proof of what wrote the work.
 
+## Checked mark
+
+On the Review page the reviewer wallet has a "Checked" button on every waiting submission
+(`POST /v1/review/submissions/{submission}/checked`). One click puts a green tick on it, shown to
+everyone on the queue, on the task's page and on the contributor's Earnings page. It is a note that
+the work reached the reviewer: no transaction, nothing moves, and it is not a decision.
+
 ## Automatic review
 
 Approving is a transaction signed by the reviewer wallet, and the server holds no key, so a

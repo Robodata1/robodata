@@ -399,3 +399,31 @@ test("a submission left waiting when the task fills up can still be handed back"
   assert.equal((await w.call("GET", "/v1/review")).body.submissions.length, 0);
   assert.equal((await w.call("GET", `/v1/tasks/${task.id}`)).body.task.places.waiting, 0);
 });
+
+test("the reviewer marks a submission as checked: a note for everyone, no transaction", async () => {
+  const w = world(), task = await w.openTask({ places: 1 }), file = w.submissionFile();
+  const a = await w.stakeSubmission(task, w.maker, file);
+  await w.upload(a, w.maker, file);
+  const at = `/v1/review/submissions/${a.id}/checked`;
+  // nobody but the reviewer
+  assert.equal((await w.call("POST", at)).status, 401);
+  assert.equal((await w.call("POST", at, { headers: signIn(w.maker) })).status, 403);
+  assert.equal((await w.call("GET", "/v1/review")).body.submissions[0].checked, undefined);
+  const before = await w.sol.balance(a.stake.account);
+  const out = await w.call("POST", at, { headers: signIn(w.reviewer) });
+  assert.equal(out.status, 200);
+  assert.ok(out.body.submission.checked > 0);
+  assert.equal(out.body.transaction, undefined);
+  // a second click changes nothing
+  assert.equal((await w.call("POST", at, { headers: signIn(w.reviewer) })).body.submission.checked, out.body.submission.checked);
+  // shown in the queue and on the task, and the submission still waits with its stake where it was
+  assert.equal((await w.call("GET", "/v1/review")).body.submissions[0].checked, out.body.submission.checked);
+  const seen = (await w.call("GET", `/v1/tasks/${task.id}`)).body.submissions.find((c) => c.id === a.id);
+  assert.equal(seen.checked, out.body.submission.checked);
+  assert.equal(seen.status, "pending");
+  assert.equal(await w.sol.balance(a.stake.account), before);
+  // once decided, the mark stays and cannot be set on a settled submission
+  const { after } = await w.decide(a, "pay");
+  assert.equal(after.submission.checked, out.body.submission.checked);
+  assert.equal((await w.call("POST", at, { headers: signIn(w.reviewer) })).status, 409);
+});

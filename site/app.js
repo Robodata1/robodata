@@ -310,6 +310,8 @@ const size = (bytes) => (bytes >= 1e6 ? num(bytes / 1e6, 1) + " MB" : bytes >= 1
 // How a submission is named in a list, and what the automatic checks said about it.
 const what = (c) => (c.kind === "link" ? "a link" : esc(c.name) + " · " + size(c.bytes));
 const agentTag = (c) => (c.agent ? ` <span class="tag">agent · ${esc(c.agent)}</span>` : "");
+// The reviewer's own mark: a green tick, set with one click on the Review page.
+const checkedTag = (c) => (c.checked ? ` <span class="tag seen" title="Marked by the reviewer, ${esc(when(c.checked))}"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M3 8.5l3.2 3.2L13 4.8"/></svg>checked</span>` : "");
 const checksTag = (k) => (k ? ` <span class="tag${k.passed ? "" : " bad"}">checks ${k.ok}/${k.of}</span>` : "");
 const reportHtml = (r) => `<div class="report"><div class="l1">Automatic checks<span class="tag${r.passed ? "" : " bad"}">${r.ok}/${r.of} passed</span></div>${r.checks.map((c) => `<div class="ck ${c.ok ? "ok" : c.soft ? "soft" : "no"}"><i aria-hidden="true">${c.ok ? "✓" : c.soft ? "!" : "✕"}</i><b>${esc(c.check)}</b><span>${esc(c.detail)}</span></div>`).join("")}</div>`;
 // The three ways to hand work in. Each one ends as one file, so the same hash, stake and upload apply.
@@ -374,7 +376,7 @@ async function taskView(page, id) {
         <dt>Posted by</dt><dd>${acctLink(t.poster)}${t.funded && t.funded.signature ? " · funded in " + txLink(t.funded.signature) : ""}</dd>
         <dt>Reviewer</dt><dd>${acctLink(t.reviewer)}</dd>
         ${t.closed ? `<dt>Closed</dt><dd>${t.closed.reason === "filled" ? "every place was paid" : "the rest went back to the poster" + (t.closed.signature ? " in " + txLink(t.closed.signature) : "")}</dd>` : ""}</dl></div>
-      <div class="panel"><h3>Submissions</h3>${submissions.length ? `<div class="list">${submissions.map((c) => `<div class="item"><div><div class="l1">${acctLink(c.contributor)} ${badge(c.status)}${agentTag(c)}</div><div class="l2 mono">${esc(c.sha256.slice(0, 20))}… · ${what(c)}${checksTag(c.checks)}${c.decided && c.decided.amount ? " · " + num(c.decided.amount, 6) + " " + esc(c.decided.symbol) : c.stock && !c.decided ? " · wants " + esc(c.stock) : ""}${c.decided && c.decided.note ? " · “" + esc(c.decided.note) + "”" : ""}</div></div><div class="acts">${c.decided ? txLink(c.decided.signature, "decision") : c.staked ? txLink(c.staked.signature, "stake") : ""}</div></div>`).join("")}</div>` : `<p class="note">No submission yet.</p>`}
+      <div class="panel"><h3>Submissions</h3>${submissions.length ? `<div class="list">${submissions.map((c) => `<div class="item"><div><div class="l1">${acctLink(c.contributor)} ${badge(c.status)}${agentTag(c)}${checkedTag(c)}</div><div class="l2 mono">${esc(c.sha256.slice(0, 20))}… · ${what(c)}${checksTag(c.checks)}${c.decided && c.decided.amount ? " · " + num(c.decided.amount, 6) + " " + esc(c.decided.symbol) : c.stock && !c.decided ? " · wants " + esc(c.stock) : ""}${c.decided && c.decided.note ? " · “" + esc(c.decided.note) + "”" : ""}</div></div><div class="acts">${c.decided ? txLink(c.decided.signature, "decision") : c.staked ? txLink(c.staked.signature, "stake") : ""}</div></div>`).join("")}</div>` : `<p class="note">No submission yet.</p>`}
         ${t.places.paid ? `<p class="note">Approved submissions: <a href="${API}/tasks/${esc(t.id)}/export.json" target="_blank" rel="noopener">export.json</a> · <a href="${API}/tasks/${esc(t.id)}/export.csv">export.csv</a></p>` : ""}</div>
     </div><div>
       <div class="panel" id="send"><h3>${t.status === "draft" ? "Fund this task" : "Send your work"}</h3>${send()}</div>
@@ -511,7 +513,7 @@ async function earningsView(page) {
   const sums = {}; for (const e of p.earned) sums[e.symbol] = (sums[e.symbol] || 0) + e.amount;
   page.innerHTML = `<div class="page"><div class="head"><h1 class="t">Earnings</h1><p class="mono">${esc(W.address)}</p></div>
     <div class="panel"><h3>Paid to this wallet</h3>${Object.keys(sums).length ? `<div class="big">${Object.entries(sums).map(([s, a]) => `${num(a, 6)} ${esc(s)}`).join(" · ")}</div><p class="note">${p.earned.length} approved submission(s). The tokens are in your wallet.</p>` : `<p class="note">Nothing yet. <a href="#/tasks">Pick a task</a>.</p>`}</div>
-    <div class="panel"><h3>Your submissions</h3>${p.submissions.length ? `<div class="list">${p.submissions.map((c) => `<a class="item" href="#/task/${esc(c.task)}"><div><div class="l1">${esc(c.taskTitle || c.task)}</div><div class="l2">${when(c.created)} · stake ${sol(c.stake.sol)}${c.decided && c.decided.amount ? " · " + num(c.decided.amount, 6) + " " + esc(c.decided.symbol) : ""}${c.decided && c.decided.note ? " · “" + esc(c.decided.note) + "”" : ""}</div></div><div class="acts">${badge(c.status === "draft" ? "draft" : c.status)}</div></a>`).join("")}</div>` : `<p class="note">No submission sent from this wallet.</p>`}</div></div>`;
+    <div class="panel"><h3>Your submissions</h3>${p.submissions.length ? `<div class="list">${p.submissions.map((c) => `<a class="item" href="#/task/${esc(c.task)}"><div><div class="l1">${esc(c.taskTitle || c.task)}</div><div class="l2">${when(c.created)} · stake ${sol(c.stake.sol)}${c.decided && c.decided.amount ? " · " + num(c.decided.amount, 6) + " " + esc(c.decided.symbol) : ""}${c.decided && c.decided.note ? " · “" + esc(c.decided.note) + "”" : ""}</div></div><div class="acts">${checkedTag(c)}${badge(c.status === "draft" ? "draft" : c.status)}</div></a>`).join("")}</div>` : `<p class="note">No submission sent from this wallet.</p>`}</div></div>`;
 }
 
 // ---------------------------------------------------------------- review
@@ -522,13 +524,19 @@ async function reviewView(page) {
   const me = !!q.reviewer && W.address === q.reviewer;
   page.innerHTML = `<div class="page"><div class="head"><h1 class="t">Review</h1><p>Every submission waiting for a decision. ${q.reviewer ? "Decisions are signed by " + acctLink(q.reviewer) + "." : "Decisions are signed by the reviewer wallet."}</p></div>
     ${me ? "" : `<div class="panel"><p class="p">The queue is public. Opening a submission and deciding need the reviewer wallet${W.address ? "; the wallet connected here is " + short(W.address) : ""}.</p></div>`}
-    <div class="panel"><h3>Submissions</h3>${q.submissions.length ? `<div class="list">${q.submissions.map((c) => `<div class="item" data-submission="${esc(c.id)}"><div><div class="l1">${esc(c.taskTitle)} ${badge(c.status)}${agentTag(c)}</div><div class="l2">${acctLink(c.contributor)} · ${what(c)}${checksTag(c.checks)} · reward ${sol(c.reward.sol)} in ${esc(c.stock)} · <a class="tx" href="#/task/${esc(c.task)}">task</a></div></div>
-      <div class="acts">${me ? `${c.status === "pending" ? `<button class="btn line small" data-act="watch" type="button">Open</button><button class="btn fill small" data-act="pay" type="button">Pay in ${esc(c.stock)}</button>` : ""}<button class="btn warn small" data-act="reject" type="button">Reject</button><button class="btn line small" data-act="return" type="button">Hand back</button>` : ""}</div>
+    <div class="panel"><h3>Submissions</h3>${q.submissions.length ? `<div class="list">${q.submissions.map((c) => `<div class="item" data-submission="${esc(c.id)}"><div><div class="l1">${esc(c.taskTitle)} ${badge(c.status)}${agentTag(c)}<span data-seen>${checkedTag(c)}</span></div><div class="l2">${acctLink(c.contributor)} · ${what(c)}${checksTag(c.checks)} · reward ${sol(c.reward.sol)} in ${esc(c.stock)} · <a class="tx" href="#/task/${esc(c.task)}">task</a></div></div>
+      <div class="acts">${me ? `${c.checked ? "" : `<button class="btn line small seen" data-act="checked" type="button">Checked</button>`}${c.status === "pending" ? `<button class="btn line small" data-act="watch" type="button">Open</button><button class="btn fill small" data-act="pay" type="button">Pay in ${esc(c.stock)}</button>` : ""}<button class="btn warn small" data-act="reject" type="button">Reject</button><button class="btn line small" data-act="return" type="button">Hand back</button>` : ""}</div>
       ${me ? `<input class="why" data-why aria-label="Reason, shown to the contributor" placeholder="Reason for a rejection, shown to the contributor" maxlength="280" style="grid-column:1/-1;background:#000;border:1px solid var(--line2);border-radius:10px;padding:10px 12px;min-height:44px;font-size:15px">` : ""}</div>`).join("")}</div>` : `<p class="note">No submission is waiting.</p>`}</div>
     ${q.closing.length ? `<div class="panel"><h3>Tasks closing</h3><div class="list">${q.closing.map((t) => `<div class="item" data-task="${esc(t.id)}"><div><div class="l1">${esc(t.title)}</div><div class="l2">${sol(t.locked.sol)} to send back to ${acctLink(t.poster)} · ${t.places.waiting} submission(s) in review</div></div><div class="acts">${me ? `<button class="btn fill small" data-act="refund" type="button">Refund</button>` : ""}</div></div>`).join("")}</div></div>` : ""}</div>`;
   page.onclick = (e) => {
     const b = e.target.closest("button[data-act]"); if (!b) return;
     const item = b.closest(".item"), submission = item.dataset.submission, act = b.dataset.act;
+    // one click, no transaction: the reviewer's tick, shown to everyone
+    if (act === "checked") return busy(b, "Saving", async () => {
+      const out = await api("POST", `/review/submissions/${submission}/checked`, { auth: true });
+      const row = q.submissions.find((x) => x.id === submission); row.checked = out.submission.checked;
+      $("[data-seen]", item).innerHTML = checkedTag(row); b.hidden = true;
+    });
     if (act === "watch") return busy(b, "Loading", async (step) => {
       const c = q.submissions.find((x) => x.id === submission), chunks = [];
       for (let n = 0; n < c.parts.total; n++) { step(`Loading ${n + 1}/${c.parts.total}`); const res = await api("GET", `/submissions/${submission}/parts/${n}`, { auth: true }); chunks.push(await res.arrayBuffer()); }
@@ -586,6 +594,7 @@ async function docsView(page) {
     ["POST", "/submissions/{submission}/seal", "Check the upload against the staked hash, run the automatic checks and queue it for review."],
     ["POST", "/submissions/{submission}/sync", "Read Solana again for this submission."],
     ["GET", "/review", "The public review queue."],
+    ["POST", "/review/submissions/{submission}/checked", "Reviewer only. Marks the submission as checked: a note shown to everyone, no transaction."],
     ["POST", "/review/submissions/{submission}/pay|reject|return", "Reviewer only. Returns the unsigned decision transaction."],
     ["POST", "/review/tasks/{task}/refund", "Reviewer only. Returns what is left to the poster."],
     ["GET", "/tasks/{task}/export.json · export.csv", "Approved submissions of a task."],
